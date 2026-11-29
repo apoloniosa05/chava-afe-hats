@@ -1,0 +1,144 @@
+import { useEffect, useRef } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { X, ArrowUpRight } from 'lucide-react';
+import { SITE_CONFIG, type NavItem } from '@/config/site';
+import { LogoLockup } from '@/components/ui/Logo';
+
+interface MobileMenuProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onSelectNav?: (item: NavItem) => void;
+  returnFocusRef?: React.RefObject<HTMLButtonElement | null>;
+}
+
+export function MobileMenu({ isOpen, onClose, onSelectNav, returnFocusRef }: MobileMenuProps) {
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const prevOverflow = document.body.style.overflow;
+    const returnFocusEl = returnFocusRef?.current;
+    document.body.style.overflow = 'hidden';
+
+    const focusTimer = window.setTimeout(() => {
+      closeButtonRef.current?.focus();
+    }, 50);
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onClose();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      window.clearTimeout(focusTimer);
+      window.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = prevOverflow;
+      returnFocusEl?.focus();
+    };
+  }, [isOpen, onClose, returnFocusRef]);
+
+  const handleLinkClick = (item: NavItem) => {
+    onSelectNav?.(item);
+    onClose();
+  };
+
+  return (
+    <AnimatePresence>
+      {isOpen && (
+        <div
+          className="fixed inset-0 z-50 lg:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Menú de navegación"
+        >
+          {/* Backdrop */}
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.25 }}
+            onClick={onClose}
+            className="fixed inset-0 bg-black/80 backdrop-blur-sm"
+            aria-hidden="true"
+          />
+
+          {/* Slide-over panel */}
+          <motion.aside
+            initial={{ x: '100%' }}
+            animate={{ x: 0 }}
+            exit={{ x: '100%' }}
+            transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+            className="fixed inset-y-0 right-0 flex w-full max-w-sm flex-col justify-between border-l border-[var(--color-border)] bg-[var(--color-background-secondary)] p-6 shadow-2xl"
+          >
+            <div>
+              {/* Top header */}
+              <div className="flex items-center justify-between border-b border-[var(--color-border)] pb-5">
+                <a
+                  href="#inicio"
+                  onClick={() => onClose()}
+                  className="group inline-flex items-center"
+                  aria-label="CHAVA HATS × AFE HATS — Inicio"
+                >
+                  <LogoLockup size="sm" />
+                </a>
+                <button
+                  ref={closeButtonRef}
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Cerrar menú"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-[2px] border border-[var(--color-border)] text-[var(--color-text-primary)] transition-colors hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] cursor-pointer"
+                >
+                  <X className="h-5 w-5" strokeWidth={1.75} />
+                </button>
+              </div>
+
+              {/* Navigation Links */}
+              <nav aria-label="Navegación móvil" className="mt-8">
+                <ul className="flex flex-col divide-y divide-[var(--color-border)]/60">
+                  {SITE_CONFIG.navigation.map((item, idx) => (
+                    <motion.li
+                      key={item.label}
+                      initial={{ opacity: 0, x: 16 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{
+                        delay: 0.06 + idx * 0.04,
+                        duration: 0.28,
+                        ease: [0.22, 1, 0.36, 1],
+                      }}
+                    >
+                      <a
+                        href={item.href}
+                        onClick={() => handleLinkClick(item)}
+                        className="group flex items-center justify-between py-4 font-display text-3xl tracking-tight text-[var(--color-text-primary)] transition-colors hover:text-[var(--color-primary)]"
+                      >
+                        <span>{item.label}</span>
+                        <ArrowUpRight
+                          className="h-5 w-5 text-[var(--color-metallic)] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--color-primary)]"
+                          strokeWidth={1.75}
+                        />
+                      </a>
+                    </motion.li>
+                  ))}
+                </ul>
+              </nav>
+            </div>
+
+            {/* Bottom editorial signature */}
+            <div className="border-t border-[var(--color-border)] pt-5">
+              <p className="font-heading text-xs tracking-[0.2em] text-[var(--color-primary)]">
+                CHAVA HATS × AFE HATS
+              </p>
+              <p className="mt-1.5 text-sm text-[var(--color-text-secondary)]">
+                “{SITE_CONFIG.slogan}”.
+              </p>
+            </div>
+          </motion.aside>
+        </div>
+      )}
+    </AnimatePresence>
+  );
+}

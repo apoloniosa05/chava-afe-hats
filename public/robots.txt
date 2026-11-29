@@ -1,0 +1,3 @@
+# Deshabilitado temporalmente durante la etapa MVP de demostración
+User-agent: *
+Disallow: /

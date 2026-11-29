@@ -1,0 +1,136 @@
+import { useEffect, useRef, useState } from 'react';
+import { motion } from 'motion/react';
+import { Menu, Search, ShoppingBag } from 'lucide-react';
+import { SITE_CONFIG, type NavItem } from '@/config/site';
+import { useCart } from '@/hooks/useCart';
+import { Container } from '@/components/ui/Container';
+import { LogoLockup } from '@/components/ui/Logo';
+import { MobileMenu } from '@/components/layout/MobileMenu';
+import { cn } from '@/lib/utils';
+
+interface HeaderProps {
+  onOpenCart?: () => void;
+  onOpenSearch?: () => void;
+  onSelectNav?: (item: NavItem) => void;
+}
+
+export function Header({ onOpenCart, onOpenSearch, onSelectNav }: HeaderProps) {
+  const { totalItems, openCart } = useCart();
+  const [isScrolled, setIsScrolled] = useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      setIsScrolled(window.scrollY > 24);
+    };
+
+    handleScroll();
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  const handleCartClick = () => {
+    if (onOpenCart) {
+      onOpenCart();
+    } else {
+      openCart();
+    }
+  };
+
+  return (
+    <>
+      <header
+        className={cn(
+          'sticky top-0 z-40 w-full transition-all duration-300',
+          isScrolled
+            ? 'border-b border-[var(--color-border)] bg-[var(--color-background)]/95 backdrop-blur-md shadow-[0_8px_32px_rgba(0,0,0,0.55)]'
+            : 'border-b border-transparent bg-[var(--color-background)]/80 backdrop-blur-sm'
+        )}
+      >
+        <Container as="div" className="flex h-16 items-center justify-between sm:h-[74px]">
+          {/* Brand Lockup */}
+          <a
+            href="#inicio"
+            className="group inline-flex shrink-0 items-center focus-visible:outline-none"
+            aria-label="CHAVA HATS × AFE HATS — Ir al inicio"
+          >
+            <LogoLockup size="md" />
+          </a>
+
+          {/* Desktop Navigation */}
+          <nav aria-label="Navegación principal" className="hidden lg:block">
+            <ul className="flex items-center gap-8 xl:gap-10">
+              {SITE_CONFIG.navigation.map((item) => (
+                <li key={item.label}>
+                  <a
+                    href={item.href}
+                    onClick={() => onSelectNav?.(item)}
+                    className="group relative py-2 font-body text-xs font-medium uppercase tracking-[0.16em] text-[var(--color-metallic)] transition-colors duration-200 hover:text-[var(--color-text-primary)]"
+                  >
+                    {item.label}
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-x-0 -bottom-0.5 h-[2px] origin-left scale-x-0 bg-[var(--color-primary)] transition-transform duration-200 ease-out group-hover:scale-x-100"
+                    />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+
+          {/* Actions */}
+          <div className="flex items-center gap-1 sm:gap-2">
+            <button
+              type="button"
+              onClick={onOpenSearch}
+              aria-label="Buscar productos"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-[2px] text-[var(--color-text-primary)] transition-colors hover:bg-white/[0.06] hover:text-[var(--color-primary)] cursor-pointer"
+            >
+              <Search className="h-[19px] w-[19px]" strokeWidth={1.65} />
+            </button>
+
+            <button
+              type="button"
+              onClick={handleCartClick}
+              aria-label={`Bolsa de compra, ${totalItems} ${totalItems === 1 ? 'artículo' : 'artículos'}`}
+              className="relative inline-flex h-10 w-10 items-center justify-center rounded-[2px] text-[var(--color-text-primary)] transition-colors hover:bg-white/[0.06] hover:text-[var(--color-primary)] cursor-pointer"
+            >
+              <ShoppingBag className="h-[19px] w-[19px]" strokeWidth={1.65} />
+              {totalItems > 0 && (
+                <motion.span
+                  key={totalItems}
+                  initial={{ scale: 0.75, opacity: 0.6 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                  aria-hidden="true"
+                  className="absolute right-1 top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--color-primary)] px-1 text-[10px] font-semibold leading-none text-[var(--color-text-primary)]"
+                >
+                  {totalItems}
+                </motion.span>
+              )}
+            </button>
+
+            <button
+              ref={menuButtonRef}
+              type="button"
+              onClick={() => setIsMobileMenuOpen(true)}
+              aria-label="Abrir menú de navegación"
+              aria-expanded={isMobileMenuOpen}
+              className="ml-1 inline-flex h-10 w-10 items-center justify-center rounded-[2px] border border-[var(--color-border)] text-[var(--color-text-primary)] transition-colors hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] lg:hidden cursor-pointer"
+            >
+              <Menu className="h-5 w-5" strokeWidth={1.65} />
+            </button>
+          </div>
+        </Container>
+      </header>
+
+      <MobileMenu
+        isOpen={isMobileMenuOpen}
+        onClose={() => setIsMobileMenuOpen(false)}
+        onSelectNav={onSelectNav}
+        returnFocusRef={menuButtonRef}
+      />
+    </>
+  );
+}

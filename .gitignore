@@ -1,0 +1,29 @@
+# Dependencias
+node_modules/
+
+# Compilacion
+dist/
+dist-ssr/
+
+# Variables de entorno
+.env
+.env.*
+!.env.example
+
+# Archivos del sistema
+.DS_Store
+Thumbs.db
+
+# Archivos de registro
+*.log
+
+# Recursos originales de referencia
+/referencias/
+/fotografias-productos/
+
+# Pruebas
+playwright-report/
+test-results/
+
+# Vercel
+.vercel/
