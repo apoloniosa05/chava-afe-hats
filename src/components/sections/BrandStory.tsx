@@ -10,10 +10,10 @@ export function BrandStory() {
       aria-label="Historia de las marcas"
       className="relative overflow-hidden bg-[var(--color-background)] py-20 sm:py-24 lg:py-32"
     >
-      {/* Subtle Ambient Red Glow */}
+      {/* Subtle Ambient Cobalt Glow */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-1/2 h-[540px] w-[540px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(229,9,20,0.10)_0%,rgba(153,0,9,0.04)_45%,transparent_72%)]"
+        className="pointer-events-none absolute left-1/2 top-1/2 h-[540px] w-[540px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(30,94,255,0.12)_0%,rgba(15,61,153,0.05)_45%,transparent_72%)]"
       />
 
       <Container className="relative z-10">
@@ -57,10 +57,10 @@ export function BrandStory() {
             className="lg:col-span-6"
           >
             <div className="relative flex flex-col items-center justify-center rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] px-6 py-12 sm:px-10 sm:py-16">
-              {/* Subtle Radial Crimson Aura Behind Logos */}
+              {/* Subtle Radial Cobalt Aura Behind Logos */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(229,9,20,0.09)_0%,rgba(8,8,8,0)_58%)]"
+                className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(30,94,255,0.10)_0%,rgba(8,8,8,0)_58%)]"
               />
 
               <div className="relative z-10 flex items-center justify-center gap-5 sm:gap-9">

@@ -4,9 +4,9 @@
   --color-background-secondary: #101010;
   --color-surface: #151515;
   --color-surface-elevated: #1c1c1c;
-  --color-primary: #e50914;
-  --color-primary-hover: #ff2634;
-  --color-primary-dark: #990009;
+  --color-primary: #1e5eff;
+  --color-primary-hover: #3b76ff;
+  --color-primary-dark: #0f3d99;
   --color-text-primary: #f1eee8;
   --color-text-secondary: #a5a5a5;
   --color-metallic: #c0c0c0;
@@ -20,5 +20,5 @@
   /* Layout & Motion */
   --max-width-container: 1520px;
   --ease-cinematic: cubic-bezier(0.22, 1, 0.36, 1);
-  --glow-crimson: 0 0 28px rgba(229, 9, 20, 0.28);
+  --glow-cobalt: 0 0 28px rgba(30, 94, 255, 0.3);
 }

@@ -25,7 +25,7 @@ export type ButtonProps = ButtonAsButton | ButtonAsLink;
 
 const variantStyles: Record<ButtonVariant, string> = {
   primary:
-    'bg-[var(--color-primary)] text-[var(--color-text-primary)] border border-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] hover:border-[var(--color-primary-hover)] hover:shadow-[var(--glow-crimson)] active:bg-[var(--color-primary-dark)]',
+    'bg-[var(--color-primary)] text-[var(--color-text-primary)] border border-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] hover:border-[var(--color-primary-hover)] hover:shadow-[var(--glow-cobalt)] active:bg-[var(--color-primary-dark)]',
   secondary:
     'bg-transparent text-[var(--color-text-primary)] border border-[var(--color-metallic)]/40 hover:border-[var(--color-text-primary)] hover:bg-white/[0.06]',
   ghost:

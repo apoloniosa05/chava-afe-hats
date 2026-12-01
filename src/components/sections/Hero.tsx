@@ -69,7 +69,7 @@ export function Hero() {
           >
             <span className="block">DOS MARCAS,</span>
             <span className="block">DOS AMIGOS,</span>
-            <span className="mt-1 block text-[var(--color-primary)] drop-shadow-[0_2px_18px_rgba(229,9,20,0.35)]">
+            <span className="mt-1 block text-[var(--color-primary)] drop-shadow-[0_2px_18px_rgba(30,94,255,0.38)]">
               UNA FAMILIA.
             </span>
           </motion.h1>

@@ -38,7 +38,7 @@ export function ProductFilters({ activeFilter, onChange }: ProductFiltersProps) 
             className={cn(
               'rounded-[2px] border px-4 py-2 font-heading text-xs font-medium uppercase tracking-[0.14em] transition-all duration-200 cursor-pointer select-none sm:px-5 sm:py-2.5',
               isActive
-                ? 'border-[var(--color-primary)] bg-[var(--color-primary)] text-[var(--color-text-primary)] shadow-[var(--glow-crimson)]'
+                ? 'border-[var(--color-primary)] bg-[var(--color-primary)] text-[var(--color-text-primary)] shadow-[var(--glow-cobalt)]'
                 : 'border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-metallic)] hover:border-[var(--color-metallic)]/50 hover:text-[var(--color-text-primary)]'
             )}
           >

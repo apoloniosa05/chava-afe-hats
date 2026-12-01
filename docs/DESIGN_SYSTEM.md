@@ -25,8 +25,8 @@ La experiencia digital de **CHAVA HATS × AFE HATS** traduce la estética físic
 | :--- | :--- | :--- | :--- |
 | `--color-bg-primary` | **Negro Carbón** | `#080808` | Fondo global del `body`, secciones principales, fondo de Hero y modales |
 | `--color-bg-surface` | **Negro Grafito** | `#151515` | Superficie de tarjetas (`ProductCard`, `CollectionCard`), Navbar sticky, Drawer de carrito, Footer |
-| `--color-accent-primary` | **Rojo Intenso** | `#E50914` | Botones CTA primarios, badges de "DROP LIMITADO", indicadores activos, *hover* en enlaces clave |
-| `--color-accent-deep` | **Rojo Profundo** | `#990009` | Estado `:hover` / `:active` de botones primarios, gradientes sutiles de fondo y sombras de acento |
+| `--color-accent-primary` | **Azul Cobalto Intenso** | `#1E5EFF` | Botones CTA primarios, badges de "DROP LIMITADO", indicadores activos, *hover* en enlaces clave |
+| `--color-accent-deep` | **Azul Cobalto Profundo** | `#0F3D99` | Estado `:hover` / `:active` de botones primarios, gradientes sutiles de fondo y sombras de acento |
 | `--color-text-primary` | **Blanco Hueso** | `#F1EEE8` | Titulares, texto principal, precios destacados, iconografía activa |
 | `--color-metal-silver` | **Plata Metálica** | `#C0C0C0` | Textos secundarios, metadata técnica, bordes metálicos sutiles, subtítulos de colección |
 
@@ -37,10 +37,10 @@ La experiencia digital de **CHAVA HATS × AFE HATS** traduce la estética físic
 | `--color-surface-elevated` | `#1C1C1C` | Estados `:hover` en tarjetas o ítems de menú |
 | `--color-border-subtle` | `rgba(192, 192, 192, 0.12)` | Divisores, bordes de tarjetas en reposo, líneas de tabla |
 | `--color-border-strong` | `rgba(192, 192, 192, 0.30)` | Bordes en `:hover` o inputs enfocados |
-| `--color-border-accent` | `rgba(229, 9, 20, 0.60)` | Borde activo de selección de variante o tarjeta destacada |
+| `--color-border-accent` | `rgba(30, 94, 255, 0.60)` | Borde activo de selección de variante o tarjeta destacada |
 | `--color-text-muted` | `rgba(241, 238, 232, 0.62)` | Descripciones largas, placeholders, notas legales |
 | `--color-overlay-dark` | `rgba(8, 8, 8, 0.78)` | Scrims sobre imágenes Hero y Banners para garantizar contraste WCAG AA |
-| `--glow-crimson` | `0 0 28px rgba(229, 9, 20, 0.28)` | Resplandor sutil en CTA primario o badge de colaboración |
+| `--glow-cobalt` | `0 0 28px rgba(30, 94, 255, 0.30)` | Resplandor sutil en CTA primario o badge de colaboración |
 
 ---
 

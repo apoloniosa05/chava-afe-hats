@@ -22,7 +22,7 @@
 
 - **Core:** React 19 + TypeScript (`strict: true`) + Vite.
 - **Enrutamiento:** `react-router-dom` (`BrowserRouter` con ruta principal `/` hacia `Home.tsx`, preparado para futuras rutas `/producto/:slug`, `/coleccion/:slug`).
-- **Estilos:** Tailwind CSS + `src/styles/tokens.css` y `src/styles/globals.css` con la paleta exacta V2.0 (`#080808`, `#101010`, `#151515`, `#1C1C1C`, `#E50914`, `#FF2634`, `#990009`, `#F1EEE8`, `#A5A5A5`, `#C0C0C0`, `#292929`) y fuentes (`Barlow Condensed` 800 Italic, `Oswald` 500/600, `Inter` 400/500/600).
+- **Estilos:** Tailwind CSS + `src/styles/tokens.css` y `src/styles/globals.css` con la paleta azul cobalto (`#080808`, `#101010`, `#151515`, `#1C1C1C`, `#1E5EFF`, `#3B76FF`, `#0F3D99`, `#F1EEE8`, `#A5A5A5`, `#C0C0C0`, `#292929`) y fuentes (`Barlow Condensed` 800 Italic, `Oswald` 500/600, `Inter` 400/500/600).
 - **Animaciones e Iconos:** `motion` (`motion/react` con `<MotionConfig reducedMotion="user">`) y `lucide-react`.
 - **Calidad y Testing:** ESLint, Prettier, `tsc --noEmit` (`npm run typecheck`) y Playwright (`tests/`).
 
