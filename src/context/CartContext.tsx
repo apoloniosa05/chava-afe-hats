@@ -8,6 +8,7 @@ import {
 } from 'react';
 import { SITE_CONFIG } from '@/config/site';
 import { getPublishedProducts } from '@/data/products';
+import { getCachedProductById, isSupabaseCatalogEnabled } from '@/services/catalog';
 import {
   calculateCartSubtotal,
   calculateTotalItems,
@@ -115,6 +116,12 @@ export interface CartContextValue {
 export const CartContext = createContext<CartContextValue | null>(null);
 
 function loadInitialCartState(): CartState {
+  if (isSupabaseCatalogEnabled()) {
+    const items = readSafeLocalStorage<CartItem[]>(SITE_CONFIG.commerce.cartStorageKey, [], (raw) =>
+      Array.isArray(raw) ? (raw as CartItem[]).filter((i) => i && typeof i.productId === 'string') : []
+    );
+    return { items, isOpen: false };
+  }
   const catalog = getPublishedProducts();
   const items = readSafeLocalStorage<CartItem[]>(SITE_CONFIG.commerce.cartStorageKey, [], (raw) =>
     sanitizeStoredCart(raw, catalog)
@@ -147,27 +154,32 @@ export function CartProvider({ children }: { children: ReactNode }) {
         ? product.variants.find((variant) => variant.id === variantId)
         : undefined;
 
+      const effectiveStock = matchedVariant?.stock ?? product.stock;
+      if (typeof effectiveStock === 'number' && effectiveStock === 0) {
+        return { ok: false, reason: 'Sin inventario disponible.' };
+      }
+
       const primaryImage =
         product.images.find((img) => img.view === 'front') ?? product.images[0];
 
       const safeQty =
-        typeof product.stock === 'number' ? Math.min(quantity, product.stock) : quantity;
+        typeof effectiveStock === 'number' ? Math.min(quantity, effectiveStock) : quantity;
 
       dispatch({
         type: 'ADD_ITEM',
-        maxStock: product.stock,
+        maxStock: effectiveStock,
         item: {
           productId: product.id,
-          sku: product.sku,
+          sku: matchedVariant?.sku ?? product.sku,
           name: product.name,
           brand: product.brand,
           collection: product.collection,
-          image: primaryImage?.src ?? '',
+          image: matchedVariant?.imageUrl ?? primaryImage?.src ?? '',
           price: product.price,
           currency: product.currency,
           quantity: safeQty,
           variantId: matchedVariant?.id,
-          variantLabel: matchedVariant?.name,
+          variantLabel: matchedVariant?.colorName ?? matchedVariant?.name,
           isDemo: product.isDemo,
         },
       });
@@ -182,13 +194,16 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const updateQuantity = useCallback((productId: string, quantity: number, variantId?: string) => {
-    const product = getPublishedProducts().find((p) => p.id === productId);
+    const product = getCachedProductById(productId);
+    const variant = variantId
+      ? product?.variants.find((v) => v.id === variantId)
+      : undefined;
     dispatch({
       type: 'UPDATE_QUANTITY',
       productId,
       variantId,
       quantity,
-      maxStock: product?.stock ?? null,
+      maxStock: variant?.stock ?? product?.stock ?? null,
     });
   }, []);
 

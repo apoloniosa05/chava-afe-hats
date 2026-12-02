@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Trash2, X } from 'lucide-react';
 import { useCart } from '@/hooks/useCart';
 import { useToast } from '@/context/ToastContext';
-import { getProductById } from '@/data/products';
+import { getCachedProductById } from '@/services/catalog';
 import { getCartItemKey } from '@/lib/cartCalculations';
 import { trapFocusOnKeyDown } from '@/lib/focusTrap';
 import { CartEmptyState } from '@/components/ecommerce/CartEmptyState';
@@ -141,7 +141,7 @@ export function CartDrawer({ onExploreProducts }: CartDrawerProps) {
                   <ul aria-label="Artículos en tu bolsa">
                     <AnimatePresence initial={false}>
                       {items.map((item) => {
-                        const catalogProduct = getProductById(item.productId);
+                        const catalogProduct = getCachedProductById(item.productId);
                         return (
                           <CartItem
                             key={getCartItemKey(item.productId, item.variantId)}

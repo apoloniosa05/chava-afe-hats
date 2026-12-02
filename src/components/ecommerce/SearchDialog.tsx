@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Search, X } from 'lucide-react';
-import { getPublishedProducts } from '@/data/products';
+import { fetchFeaturedCatalog } from '@/services/catalog';
 import { useProductSearch } from '@/hooks/useProductSearch';
 import { trapFocusOnKeyDown } from '@/lib/focusTrap';
 import type { BrandId, Product } from '@/types/product';
@@ -23,7 +23,16 @@ export function SearchDialog({
 }: SearchDialogProps) {
   const [query, setQuery] = useState('');
   const { results, hasQuery } = useProductSearch(query);
-  const featuredProducts = getPublishedProducts().filter((p) => p.featured);
+  const [featuredProducts, setFeaturedProducts] = useState<Product[]>([]);
+
+  useEffect(() => {
+    if (!isOpen || featuredProducts.length > 0) return;
+    const controller = new AbortController();
+    fetchFeaturedCatalog(4, controller.signal)
+      .then(setFeaturedProducts)
+      .catch(() => {});
+    return () => controller.abort();
+  }, [isOpen, featuredProducts.length]);
 
   const panelRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);

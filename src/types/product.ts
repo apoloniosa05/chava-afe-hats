@@ -8,9 +8,13 @@ export interface ProductImage {
 
 export interface ProductVariant {
   id: string;
+  sku?: string;
   name: string;
   colorName: string;
+  imageUrl?: string;
+  stock?: number | null;
   inStock: boolean | null;
+  isPrimary?: boolean;
 }
 
 export interface Product {

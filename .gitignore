@@ -20,6 +20,9 @@ Thumbs.db
 # Recursos originales de referencia
 /referencias/
 /fotografias-productos/
+/samples-raw/
+/samples-studio/
+/samples-web/
 
 # Pruebas
 playwright-report/

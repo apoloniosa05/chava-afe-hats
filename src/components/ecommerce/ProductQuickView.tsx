@@ -16,6 +16,7 @@ interface ProductQuickViewProps {
 
 export function ProductQuickView({ product, onClose }: ProductQuickViewProps) {
   const [selectedImageIdx, setSelectedImageIdx] = useState(0);
+  const [selectedVariantId, setSelectedVariantId] = useState<string | undefined>(undefined);
   const [quantity, setQuantity] = useState(1);
   const [justAdded, setJustAdded] = useState(false);
 
@@ -23,17 +24,38 @@ export function ProductQuickView({ product, onClose }: ProductQuickViewProps) {
   const { showToast } = useToast();
 
   useEffect(() => {
-    setSelectedImageIdx(0);
+    const defaultVariant =
+      product?.variants.find((v) => v.isPrimary) ?? product?.variants[0];
+    setSelectedVariantId(defaultVariant?.id);
+    const defaultImgIdx = defaultVariant?.imageUrl
+      ? Math.max(
+          0,
+          product?.images.findIndex((img) => img.src === defaultVariant.imageUrl) ?? 0
+        )
+      : 0;
+    setSelectedImageIdx(defaultImgIdx);
     setQuantity(1);
     setJustAdded(false);
-  }, [product?.id]);
+  }, [product?.id, product?.variants, product?.images]);
 
-  const activeImage = product ? product.images[selectedImageIdx] ?? product.images[0] : null;
+  const selectedVariant = product?.variants.find((v) => v.id === selectedVariantId);
+  const activeStock = selectedVariant?.stock ?? product?.stock ?? null;
+  const activeImage = product
+    ? product.images[selectedImageIdx] ??
+      (selectedVariant?.imageUrl
+        ? {
+            src: selectedVariant.imageUrl,
+            alt: `${product.name} - ${selectedVariant.colorName}`,
+            view: 'front' as const,
+          }
+        : undefined) ??
+      product.images[0]
+    : null;
 
   const handleAddToCart = () => {
     if (!product) return;
 
-    const result = addItem(product, quantity);
+    const result = addItem(product, quantity, selectedVariant?.id);
     if (!result.ok) {
       showToast({
         type: 'warning',
@@ -75,31 +97,41 @@ export function ProductQuickView({ product, onClose }: ProductQuickViewProps) {
         <div className="grid grid-cols-1 md:grid-cols-12">
           {/* Left: Photo Gallery */}
           <div className="border-b border-[var(--color-border)] bg-[var(--color-background)] p-4 sm:p-6 md:col-span-7 md:border-b-0 md:border-r">
-            <div className="aspect-[4/5] w-full overflow-hidden rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)]">
+            <div className="aspect-square w-full overflow-hidden rounded-[2px] border border-[var(--color-border)] bg-black">
               {activeImage && (
                 <img
+                  key={activeImage.src}
                   src={activeImage.src}
                   alt={activeImage.alt}
-                  width={1122}
-                  height={1402}
-                  className="h-full w-full object-cover object-center"
+                  width={1200}
+                  height={1200}
+                  className="h-full w-full object-contain object-center"
                 />
               )}
             </div>
 
             {product.images.length > 1 && (
-              <div className="mt-3 flex items-center gap-3">
+              <div className="mt-3 flex flex-wrap items-center gap-3">
                 {product.images.map((img, idx) => {
                   const isSelected = idx === selectedImageIdx;
                   return (
                     <button
                       key={img.src}
                       type="button"
-                      onClick={() => setSelectedImageIdx(idx)}
-                      aria-label={`Mostrar ${img.view === 'front' ? 'vista frontal' : 'vista en ángulo'}`}
+                      onClick={() => {
+                        setSelectedImageIdx(idx);
+                        const matchingVariant = product.variants.find(
+                          (v) => v.imageUrl === img.src
+                        );
+                        if (matchingVariant) {
+                          setSelectedVariantId(matchingVariant.id);
+                          setJustAdded(false);
+                        }
+                      }}
+                      aria-label={img.alt}
                       aria-pressed={isSelected}
                       className={cn(
-                        'relative aspect-[4/5] w-16 overflow-hidden rounded-[2px] border transition-all cursor-pointer sm:w-20',
+                        'relative aspect-square w-16 overflow-hidden rounded-[2px] border bg-black transition-all cursor-pointer sm:w-20',
                         isSelected
                           ? 'border-[var(--color-primary)] ring-1 ring-[var(--color-primary)]'
                           : 'border-[var(--color-border)] opacity-65 hover:opacity-100'
@@ -108,9 +140,9 @@ export function ProductQuickView({ product, onClose }: ProductQuickViewProps) {
                       <img
                         src={img.src}
                         alt={img.alt}
-                        width={1122}
-                        height={1402}
-                        className="h-full w-full object-cover"
+                        width={1200}
+                        height={1200}
+                        className="h-full w-full object-contain"
                       />
                     </button>
                   );
@@ -145,9 +177,42 @@ export function ProductQuickView({ product, onClose }: ProductQuickViewProps) {
                 </p>
               )}
 
-              {typeof product.stock === 'number' && (
+              {product.variants.length > 0 && (
+                <div className="mt-5">
+                  <p className="font-heading text-xs font-medium tracking-[0.16em] text-[var(--color-metallic)]">
+                    COLOR: <span className="text-[var(--color-text-primary)]">{selectedVariant?.colorName}</span>
+                  </p>
+                  <div className="mt-2.5 flex flex-wrap gap-2">
+                    {product.variants.map((variant) => {
+                      const isSelected = variant.id === selectedVariant?.id;
+                      return (
+                        <button
+                          key={variant.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedVariantId(variant.id);
+                            setJustAdded(false);
+                            const imgIdx = product.images.findIndex((i) => i.src === variant.imageUrl);
+                            if (imgIdx !== -1) setSelectedImageIdx(imgIdx);
+                          }}
+                          className={cn(
+                            'rounded-[2px] border px-3 py-1.5 font-heading text-xs tracking-[0.1em] transition-colors cursor-pointer',
+                            isSelected
+                              ? 'border-[var(--color-primary)] bg-[var(--color-primary)]/15 text-[var(--color-text-primary)]'
+                              : 'border-[var(--color-border)] text-[var(--color-text-secondary)] hover:border-[var(--color-metallic)]'
+                          )}
+                        >
+                          {variant.colorName}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {typeof activeStock === 'number' && (
                 <p className="mt-4 font-heading text-xs tracking-[0.14em] text-[var(--color-metallic)]">
-                  {product.stock > 0 ? `DISPONIBLE (${product.stock})` : 'AGOTADO'}
+                  {activeStock > 0 ? `DISPONIBLE (${activeStock})` : 'AGOTADO'}
                 </p>
               )}
 
@@ -170,7 +235,7 @@ export function ProductQuickView({ product, onClose }: ProductQuickViewProps) {
                 </span>
                 <QuantitySelector
                   quantity={quantity}
-                  max={product.stock}
+                  max={activeStock}
                   onChange={(next) => {
                     setQuantity(next);
                     setJustAdded(false);
