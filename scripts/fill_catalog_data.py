@@ -131,6 +131,20 @@ CATALOG_MAP: dict[str, tuple[str, str, str, bool]] = {
     "CHAVA-120": ("anthrax-clown", "Anthrax Clown", "Negro / Multicolor", True),
     "CHAVA-121": ("dallas-star", "Dallas Star", "Negro / Azul", True),
     "CHAVA-122": ("texas-gotico", "Texas Gótico", "Camel / Gamuza", False),
+    "CHAVA-123": ("la-corona-real", "LA Corona Real", "Blanco / Azul Marino", False),
+    "CHAVA-124": ("angel-11-11", "Ángel 11:11", "Negro Tonal", True),
+    "CHAVA-125": ("tucan-racing", "Tucán Racing", "Negro / Multicolor", True),
+    "CHAVA-126": ("kanji-fortuna", "Kanji Fortuna", "Negro Tonal", True),
+    "CHAVA-127": ("kanji-fortuna", "Kanji Fortuna", "Rosa / Crema", False),
+    "CHAVA-128": ("pantera-oro", "Pantera Oro", "Negro / Dorado", True),
+    "CHAVA-129": ("la-estrellas-iced", "LA Estrellas Iced", "Negro / Plata", True),
+    "CHAVA-130": ("la-corona-real", "LA Corona Real", "Negro Tonal", True),
+    "CHAVA-131": ("la-gold-wings", "LA Gold Wings", "Negro / Dorado Edición 2", False),
+    "CHAVA-132": ("la-gold-wings", "LA Gold Wings", "Negro / Dorado Edición 3", False),
+    "CHAVA-133": ("dios-bendito", "Dios Bendito", "Negro / Plata Edición 2", False),
+    "CHAVA-134": ("anthrax-clown", "Anthrax Clown", "Negro / Multicolor Edición 2", False),
+    "CHAVA-135": ("s-star-9", "S-Star 9", "Café / Negro", True),
+    "CHAVA-136": ("piloto-camo", "Piloto Camo", "Naranja / Camo", True),
 }
 
 

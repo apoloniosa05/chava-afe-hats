@@ -52,7 +52,7 @@ const PRODUCT_SELECT =
 const productCache = new Map<string, Product>();
 
 function getSupabaseConfig(): { url: string; key: string } | null {
-  const mode = import.meta.env.VITE_COMMERCE_MODE;
+  const mode = import.meta.env.VITE_COMMERCE_MODE?.trim().toLowerCase();
   const url = import.meta.env.VITE_SUPABASE_URL?.trim().replace(/\/+$/, '');
   const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
   if (mode !== 'live' || !url || !key) return null;

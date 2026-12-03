@@ -17,6 +17,7 @@ import csv
 import json
 import os
 import sys
+import time
 import urllib.error
 import urllib.request
 from collections import defaultdict
@@ -33,15 +34,26 @@ def api_request(
     method: str,
     headers: dict[str, str],
     data: bytes | None = None,
+    max_retries: int = 4,
 ) -> tuple[int, bytes]:
-    """Execute an HTTP request and return (status_code, response_bytes)."""
-    req = urllib.request.Request(url, data=data, headers=headers, method=method)
-    try:
-        with urllib.request.urlopen(req, timeout=60) as resp:
-            return resp.status, resp.read()
-    except urllib.error.HTTPError as exc:
-        body = exc.read().decode("utf-8", errors="replace")
-        raise RuntimeError(f"HTTP {exc.code} on {method} {url}: {body}") from exc
+    """Execute an HTTP request with retries on transient network resets."""
+    for attempt in range(1, max_retries + 1):
+        req = urllib.request.Request(url, data=data, headers=headers, method=method)
+        try:
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                return resp.status, resp.read()
+        except urllib.error.HTTPError as exc:
+            body = exc.read().decode("utf-8", errors="replace")
+            if exc.code >= 500 and attempt < max_retries:
+                time.sleep(2 * attempt)
+                continue
+            raise RuntimeError(f"HTTP {exc.code} on {method} {url}: {body}") from exc
+        except (ConnectionResetError, TimeoutError, urllib.error.URLError, OSError) as exc:
+            if attempt < max_retries:
+                time.sleep(2 * attempt)
+                continue
+            raise RuntimeError(f"Network error on {method} {url}: {exc}") from exc
+    raise RuntimeError(f"Exhausted retries on {method} {url}")
 
 
 def upload_image(
