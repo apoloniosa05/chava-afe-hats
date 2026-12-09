@@ -1,6 +1,6 @@
 import { Resend } from 'resend';
-import { getServerEnv } from './env';
-import { getSupabaseAdmin } from './supabase';
+import { getServerEnv } from './env.js';
+import { getSupabaseAdmin } from './supabase.js';
 
 export type EmailTemplateType =
   | 'order_confirmed'

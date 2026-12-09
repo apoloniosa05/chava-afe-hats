@@ -1,7 +1,7 @@
-import { validateCartAgainstDatabase } from '../server/lib/cartServer';
-import { isSupabaseAdminConfigured } from '../server/lib/env';
-import { errorResponse, jsonResponse, parseJsonBody } from '../server/lib/http';
-import { cartQuoteInputSchema } from '../server/lib/validation';
+import { validateCartAgainstDatabase } from '../server/lib/cartServer.js';
+import { isSupabaseAdminConfigured } from '../server/lib/env.js';
+import { errorResponse, jsonResponse, parseJsonBody } from '../server/lib/http.js';
+import { cartQuoteInputSchema } from '../server/lib/validation.js';
 
 export async function POST(request: Request): Promise<Response> {
   try {

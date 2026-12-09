@@ -1,11 +1,11 @@
-import { validateCartAgainstDatabase } from '../server/lib/cartServer';
-import { getServerEnv, isSupabaseAdminConfigured } from '../server/lib/env';
-import { errorResponse, getClientIp, jsonResponse, parseJsonBody } from '../server/lib/http';
-import { generateLookupToken, generateOrderNumber } from '../server/lib/orders';
-import { checkRateLimit } from '../server/lib/rateLimit';
-import { createHostedStripeCheckoutSession } from '../server/lib/stripe';
-import { extractBearerToken, getSupabaseAdmin, verifySupabaseAccessToken } from '../server/lib/supabase';
-import { checkoutInputSchema } from '../server/lib/validation';
+import { validateCartAgainstDatabase } from '../server/lib/cartServer.js';
+import { getServerEnv, isSupabaseAdminConfigured } from '../server/lib/env.js';
+import { errorResponse, getClientIp, jsonResponse, parseJsonBody } from '../server/lib/http.js';
+import { generateLookupToken, generateOrderNumber } from '../server/lib/orders.js';
+import { checkRateLimit } from '../server/lib/rateLimit.js';
+import { createHostedStripeCheckoutSession } from '../server/lib/stripe.js';
+import { extractBearerToken, getSupabaseAdmin, verifySupabaseAccessToken } from '../server/lib/supabase.js';
+import { checkoutInputSchema } from '../server/lib/validation.js';
 
 export async function POST(request: Request): Promise<Response> {
   try {

@@ -1,8 +1,8 @@
-import { requireAdmin } from '../../server/lib/adminAuth';
-import { writeAuditLog } from '../../server/lib/audit';
-import { getServerEnv, getStripeMode } from '../../server/lib/env';
-import { errorResponse, jsonResponse } from '../../server/lib/http';
-import { getSupabaseAdmin } from '../../server/lib/supabase';
+import { requireAdmin } from '../../server/lib/adminAuth.js';
+import { writeAuditLog } from '../../server/lib/audit.js';
+import { getServerEnv, getStripeMode } from '../../server/lib/env.js';
+import { errorResponse, jsonResponse } from '../../server/lib/http.js';
+import { getSupabaseAdmin } from '../../server/lib/supabase.js';
 
 export async function GET(request: Request): Promise<Response> {
   try {
@@ -20,7 +20,9 @@ export async function GET(request: Request): Promise<Response> {
         .select('commerce_live_enabled, stripe_tax_enabled')
         .eq('id', 'default')
         .maybeSingle(),
-      supabase.auth.admin.mfa.listFactors({ userId: auth.admin.authUserId }),
+      supabase.auth.admin.mfa
+        .listFactors({ userId: auth.admin.authUserId })
+        .catch(() => ({ data: { factors: [] }, error: null })),
     ]);
 
     const verifiedFactors = (factorsData?.factors ?? []).filter((f) => f.status === 'verified');

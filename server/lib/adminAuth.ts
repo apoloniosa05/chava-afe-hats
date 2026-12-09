@@ -1,5 +1,5 @@
-import { errorResponse } from './http';
-import { extractBearerToken, getSupabaseAdmin, verifySupabaseAccessToken } from './supabase';
+import { errorResponse } from './http.js';
+import { extractBearerToken, getSupabaseAdmin, verifySupabaseAccessToken } from './supabase.js';
 
 export type AdminRole = 'owner' | 'admin' | 'fulfillment';
 

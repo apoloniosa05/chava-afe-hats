@@ -1,5 +1,5 @@
-import type { ShippingQuoteResult, ShippingRuleRecord } from '../lib/shipping';
-import type { EnabledShippingZones } from '../lib/usGeo';
+import type { ShippingQuoteResult, ShippingRuleRecord } from '../lib/shipping.js';
+import type { EnabledShippingZones } from '../lib/usGeo.js';
 
 /**
  * Modular provider contracts prepared for future carrier APIs, payment methods,

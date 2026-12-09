@@ -1,6 +1,6 @@
-import { getServerEnv, isSupabaseAdminConfigured } from '../../server/lib/env';
-import { errorResponse, jsonResponse } from '../../server/lib/http';
-import { getSupabaseAdmin } from '../../server/lib/supabase';
+import { getServerEnv, isSupabaseAdminConfigured } from '../../server/lib/env.js';
+import { errorResponse, jsonResponse } from '../../server/lib/http.js';
+import { getSupabaseAdmin } from '../../server/lib/supabase.js';
 
 async function handleRelease(request: Request): Promise<Response> {
   try {

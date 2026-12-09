@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
-import { getServerEnv } from './env';
+import { getServerEnv } from './env.js';
 
 let adminClient: SupabaseClient | null = null;
 let adminClientUrl = '';

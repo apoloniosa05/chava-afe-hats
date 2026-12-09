@@ -1,9 +1,9 @@
-import { evaluateDiscountCode, type DiscountCodeRecord, type DiscountEvaluationResult } from './discounts';
-import { getServerEnv, getStripeMode } from './env';
-import { type ShippingQuoteResult, type ShippingRuleRecord } from './shipping';
-import { getSupabaseAdmin } from './supabase';
-import type { EnabledShippingZones } from './usGeo';
-import { manualShippingProvider } from '../providers/manualShipping';
+import { evaluateDiscountCode, type DiscountCodeRecord, type DiscountEvaluationResult } from './discounts.js';
+import { getServerEnv, getStripeMode } from './env.js';
+import { type ShippingQuoteResult, type ShippingRuleRecord } from './shipping.js';
+import { getSupabaseAdmin } from './supabase.js';
+import type { EnabledShippingZones } from './usGeo.js';
+import { manualShippingProvider } from '../providers/manualShipping.js';
 
 export interface CartQuoteLineInput {
   productId: string;

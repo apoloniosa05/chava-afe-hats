@@ -2,7 +2,7 @@ import {
   isUsStateShippingEnabled,
   type EnabledShippingZones,
   type UsZoneType,
-} from './usGeo';
+} from './usGeo.js';
 
 export type ShippingRuleType =
   | 'flat_rate'

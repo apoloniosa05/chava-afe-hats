@@ -1,10 +1,10 @@
 import { z } from 'zod';
-import { requireAdmin } from '../../server/lib/adminAuth';
-import { writeAuditLog } from '../../server/lib/audit';
-import { getServerEnv } from '../../server/lib/env';
-import { errorResponse, jsonResponse, parseJsonBody } from '../../server/lib/http';
-import { getSupabaseAdmin } from '../../server/lib/supabase';
-import { adminProductCreateSchema, adminStockAdjustmentSchema } from '../../server/lib/validation';
+import { requireAdmin } from '../../server/lib/adminAuth.js';
+import { writeAuditLog } from '../../server/lib/audit.js';
+import { getServerEnv } from '../../server/lib/env.js';
+import { errorResponse, jsonResponse, parseJsonBody } from '../../server/lib/http.js';
+import { getSupabaseAdmin } from '../../server/lib/supabase.js';
+import { adminProductCreateSchema, adminStockAdjustmentSchema } from '../../server/lib/validation.js';
 
 const uploadRequestSchema = z.object({
   fileName: z.string().trim().min(1).max(180),

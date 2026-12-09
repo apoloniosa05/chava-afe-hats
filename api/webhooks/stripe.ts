@@ -1,5 +1,5 @@
 import type Stripe from 'stripe';
-import { sendTrackedEmail } from '../../server/lib/email';
+import { sendTrackedEmail } from '../../server/lib/email.js';
 import {
   buildAdminLowStockEmail,
   buildAdminNewOrderEmail,
@@ -7,11 +7,11 @@ import {
   buildPaymentConfirmedEmail,
   buildRefundProcessedEmail,
   type OrderEmailContext,
-} from '../../server/lib/emailTemplates';
-import { getServerEnv } from '../../server/lib/env';
-import { errorResponse, jsonResponse } from '../../server/lib/http';
-import { constructStripeWebhookEvent, getStripeClient } from '../../server/lib/stripe';
-import { getSupabaseAdmin } from '../../server/lib/supabase';
+} from '../../server/lib/emailTemplates.js';
+import { getServerEnv } from '../../server/lib/env.js';
+import { errorResponse, jsonResponse } from '../../server/lib/http.js';
+import { constructStripeWebhookEvent, getStripeClient } from '../../server/lib/stripe.js';
+import { getSupabaseAdmin } from '../../server/lib/supabase.js';
 
 async function loadOrderEmailContext(orderId: string): Promise<OrderEmailContext | null> {
   const env = getServerEnv();

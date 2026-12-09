@@ -1,6 +1,6 @@
-import { getServerEnv, getStripeMode, isSupabaseAdminConfigured } from '../server/lib/env';
-import { errorResponse, jsonResponse } from '../server/lib/http';
-import { getSupabaseAdmin } from '../server/lib/supabase';
+import { getServerEnv, getStripeMode, isSupabaseAdminConfigured } from '../server/lib/env.js';
+import { errorResponse, jsonResponse } from '../server/lib/http.js';
+import { getSupabaseAdmin } from '../server/lib/supabase.js';
 
 interface CatalogVariantRow {
   id: string;

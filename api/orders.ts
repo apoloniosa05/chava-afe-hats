@@ -1,10 +1,10 @@
-import { sendTrackedEmail } from '../server/lib/email';
-import { getServerEnv, isSupabaseAdminConfigured } from '../server/lib/env';
-import { errorResponse, getClientIp, jsonResponse, parseJsonBody } from '../server/lib/http';
-import { sanitizeOrderForGuest } from '../server/lib/orders';
-import { checkRateLimit } from '../server/lib/rateLimit';
-import { extractBearerToken, getSupabaseAdmin, verifySupabaseAccessToken } from '../server/lib/supabase';
-import { contactInputSchema, newsletterInputSchema } from '../server/lib/validation';
+import { sendTrackedEmail } from '../server/lib/email.js';
+import { getServerEnv, isSupabaseAdminConfigured } from '../server/lib/env.js';
+import { errorResponse, getClientIp, jsonResponse, parseJsonBody } from '../server/lib/http.js';
+import { sanitizeOrderForGuest } from '../server/lib/orders.js';
+import { checkRateLimit } from '../server/lib/rateLimit.js';
+import { extractBearerToken, getSupabaseAdmin, verifySupabaseAccessToken } from '../server/lib/supabase.js';
+import { contactInputSchema, newsletterInputSchema } from '../server/lib/validation.js';
 
 export async function GET(request: Request): Promise<Response> {
   try {

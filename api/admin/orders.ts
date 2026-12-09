@@ -1,6 +1,6 @@
-import { requireAdmin } from '../../server/lib/adminAuth';
-import { writeAuditLog } from '../../server/lib/audit';
-import { sendTrackedEmail } from '../../server/lib/email';
+import { requireAdmin } from '../../server/lib/adminAuth.js';
+import { writeAuditLog } from '../../server/lib/audit.js';
+import { sendTrackedEmail } from '../../server/lib/email.js';
 import {
   buildCustomerOrderConfirmedEmail,
   buildOrderCancelledEmail,
@@ -8,17 +8,17 @@ import {
   buildRefundProcessedEmail,
   buildTrackingAddedEmail,
   type OrderEmailContext,
-} from '../../server/lib/emailTemplates';
-import { getServerEnv } from '../../server/lib/env';
-import { errorResponse, jsonResponse, parseJsonBody } from '../../server/lib/http';
-import { ordersToCsv } from '../../server/lib/orders';
-import { getStripeClient } from '../../server/lib/stripe';
-import { getSupabaseAdmin } from '../../server/lib/supabase';
+} from '../../server/lib/emailTemplates.js';
+import { getServerEnv } from '../../server/lib/env.js';
+import { errorResponse, jsonResponse, parseJsonBody } from '../../server/lib/http.js';
+import { ordersToCsv } from '../../server/lib/orders.js';
+import { getStripeClient } from '../../server/lib/stripe.js';
+import { getSupabaseAdmin } from '../../server/lib/supabase.js';
 import {
   adminOrderPatchSchema,
   adminRefundSchema,
   adminShipmentSchema,
-} from '../../server/lib/validation';
+} from '../../server/lib/validation.js';
 
 async function loadAdminOrderEmailContext(orderId: string): Promise<OrderEmailContext | null> {
   const env = getServerEnv();

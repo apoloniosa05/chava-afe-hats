@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isValidUsStateCode, isValidUsZipCode } from './usGeo';
+import { isValidUsStateCode, isValidUsZipCode } from './usGeo.js';
 
 export const cartLineInputSchema = z.object({
   productId: z.string().uuid(),

@@ -1,5 +1,5 @@
 import Stripe from 'stripe';
-import { getServerEnv } from './env';
+import { getServerEnv } from './env.js';
 
 let stripeClient: Stripe | null = null;
 let stripeKeyCached = '';

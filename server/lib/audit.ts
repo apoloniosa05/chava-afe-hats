@@ -1,5 +1,5 @@
-import { getClientIp, getUserAgent } from './http';
-import { getSupabaseAdmin } from './supabase';
+import { getClientIp, getUserAgent } from './http.js';
+import { getSupabaseAdmin } from './supabase.js';
 
 export async function writeAuditLog(params: {
   request?: Request;

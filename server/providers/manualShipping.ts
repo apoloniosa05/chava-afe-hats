@@ -1,5 +1,5 @@
-import { calculateManualShipping } from '../lib/shipping';
-import type { ShippingProvider, ShippingQuoteParams } from './types';
+import { calculateManualShipping } from '../lib/shipping.js';
+import type { ShippingProvider, ShippingQuoteParams } from './types.js';
 
 /**
  * Current production shipping provider: evaluates owner-configured manual shipping rules

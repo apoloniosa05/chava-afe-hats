@@ -1,8 +1,8 @@
-import { requireAdmin } from '../../server/lib/adminAuth';
-import { writeAuditLog } from '../../server/lib/audit';
-import { errorResponse, jsonResponse, parseJsonBody } from '../../server/lib/http';
-import { getSupabaseAdmin } from '../../server/lib/supabase';
-import { adminDiscountSchema, adminShippingRuleSchema } from '../../server/lib/validation';
+import { requireAdmin } from '../../server/lib/adminAuth.js';
+import { writeAuditLog } from '../../server/lib/audit.js';
+import { errorResponse, jsonResponse, parseJsonBody } from '../../server/lib/http.js';
+import { getSupabaseAdmin } from '../../server/lib/supabase.js';
+import { adminDiscountSchema, adminShippingRuleSchema } from '../../server/lib/validation.js';
 
 async function getDashboardPayload() {
   const supabase = getSupabaseAdmin();
