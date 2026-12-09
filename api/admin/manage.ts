@@ -1,0 +1,544 @@
+import { requireAdmin } from '../../server/lib/adminAuth';
+import { writeAuditLog } from '../../server/lib/audit';
+import { errorResponse, jsonResponse, parseJsonBody } from '../../server/lib/http';
+import { getSupabaseAdmin } from '../../server/lib/supabase';
+import { adminDiscountSchema, adminShippingRuleSchema } from '../../server/lib/validation';
+
+async function getDashboardPayload() {
+  const supabase = getSupabaseAdmin();
+  const now = new Date();
+  const startOfDay = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const startOfWeek = new Date(startOfDay.getTime() - 6 * 86400_000);
+  const startOfMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  const startOfYear = new Date(Date.UTC(now.getUTCFullYear(), 0, 1));
+  const thirtyDaysAgo = new Date(startOfDay.getTime() - 29 * 86400_000);
+
+  const [{ data: orders }, { data: products }, { data: inventory }] = await Promise.all([
+    supabase
+      .from('orders')
+      .select(
+        'id, order_number, payment_status, order_status, total_cents, refunded_cents, shipping_cents, actual_shipping_cost_cents, stripe_fee_cents, tax_cents, created_at, order_items(product_id, sku, product_name, quantity, line_total_cents, unit_cost_cents)'
+      )
+      .order('created_at', { ascending: false }),
+    supabase.from('products').select('id, sku, name, status, stock, low_stock_threshold'),
+    supabase
+      .from('inventory')
+      .select('product_id, variant_id, quantity_on_hand, quantity_reserved, low_stock_threshold'),
+  ]);
+
+  let dailySalesCents = 0;
+  let weeklySalesCents = 0;
+  let monthlySalesCents = 0;
+  let annualSalesCents = 0;
+  let grossRevenueCents = 0;
+  let totalRefundsCents = 0;
+  let totalShippingChargedCents = 0;
+  let totalActualShippingCents = 0;
+  let paidOrderCount = 0;
+  let pendingOrders = 0;
+  let shippedOrders = 0;
+  let totalUnitsSold = 0;
+  let profitAccumulatedCents = 0;
+  let hasProfitInputs = true;
+
+  const dailySeriesMap = new Map<string, number>();
+  for (let i = 0; i < 30; i++) {
+    const d = new Date(thirtyDaysAgo.getTime() + i * 86400_000);
+    dailySeriesMap.set(d.toISOString().slice(0, 10), 0);
+  }
+
+  const productSalesMap = new Map<
+    string,
+    { sku: string; name: string; units: number; revenueCents: number }
+  >();
+
+  for (const order of orders ?? []) {
+    const isPaid = ['paid', 'partially_refunded', 'refunded'].includes(String(order.payment_status));
+    if (
+      isPaid &&
+      ['confirmed', 'processing', 'ready_to_ship'].includes(String(order.order_status))
+    ) {
+      pendingOrders++;
+    }
+    if (['shipped', 'delivered'].includes(String(order.order_status))) {
+      shippedOrders++;
+    }
+    if (!isPaid) continue;
+
+    paidOrderCount++;
+    const createdAt = new Date(String(order.created_at));
+    const total = Number(order.total_cents ?? 0);
+    const refunded = Number(order.refunded_cents ?? 0);
+    const netOrderCents = Math.max(0, total - refunded);
+
+    grossRevenueCents += total;
+    totalRefundsCents += refunded;
+    totalShippingChargedCents += Number(order.shipping_cents ?? 0);
+    if (typeof order.actual_shipping_cost_cents === 'number') {
+      totalActualShippingCents += order.actual_shipping_cost_cents;
+    }
+
+    if (createdAt >= startOfDay) dailySalesCents += netOrderCents;
+    if (createdAt >= startOfWeek) weeklySalesCents += netOrderCents;
+    if (createdAt >= startOfMonth) monthlySalesCents += netOrderCents;
+    if (createdAt >= startOfYear) annualSalesCents += netOrderCents;
+
+    const dateKey = createdAt.toISOString().slice(0, 10);
+    if (dailySeriesMap.has(dateKey)) {
+      dailySeriesMap.set(dateKey, (dailySeriesMap.get(dateKey) ?? 0) + netOrderCents);
+    }
+
+    const items = (order.order_items as Array<Record<string, unknown>>) ?? [];
+    let orderCostCents = 0;
+    for (const item of items) {
+      const qty = Number(item.quantity ?? 0);
+      totalUnitsSold += qty;
+      const key = String(item.sku ?? item.product_name);
+      const prev = productSalesMap.get(key) ?? {
+        sku: String(item.sku ?? ''),
+        name: String(item.product_name ?? ''),
+        units: 0,
+        revenueCents: 0,
+      };
+      prev.units += qty;
+      prev.revenueCents += Number(item.line_total_cents ?? 0);
+      productSalesMap.set(key, prev);
+
+      if (typeof item.unit_cost_cents === 'number') {
+        orderCostCents += item.unit_cost_cents * qty;
+      } else {
+        hasProfitInputs = false;
+      }
+    }
+
+    if (
+      typeof order.actual_shipping_cost_cents !== 'number' ||
+      typeof order.stripe_fee_cents !== 'number'
+    ) {
+      hasProfitInputs = false;
+    } else if (hasProfitInputs) {
+      profitAccumulatedCents +=
+        netOrderCents -
+        Number(order.tax_cents ?? 0) -
+        orderCostCents -
+        order.actual_shipping_cost_cents -
+        order.stripe_fee_cents;
+    }
+  }
+
+  const productLookup = new Map((products ?? []).map((p) => [String(p.id), p]));
+  const outOfStockProducts = (products ?? []).filter(
+    (p) => p.status === 'out_of_stock' || Number(p.stock ?? 0) <= 0
+  );
+
+  const lowStockItems = (inventory ?? [])
+    .filter((inv) => {
+      const avail = Math.max(Number(inv.quantity_on_hand) - Number(inv.quantity_reserved), 0);
+      return avail > 0 && avail <= Number(inv.low_stock_threshold ?? 3);
+    })
+    .map((inv) => {
+      const prod = productLookup.get(String(inv.product_id));
+      return {
+        productId: inv.product_id,
+        variantId: inv.variant_id,
+        sku: prod?.sku ?? '',
+        name: prod?.name ?? '',
+        available: Math.max(Number(inv.quantity_on_hand) - Number(inv.quantity_reserved), 0),
+        threshold: Number(inv.low_stock_threshold ?? 3),
+      };
+    });
+
+  const topProducts = Array.from(productSalesMap.values())
+    .sort((a, b) => b.units - a.units)
+    .slice(0, 8);
+
+  return {
+    metrics: {
+      dailySalesCents,
+      weeklySalesCents,
+      monthlySalesCents,
+      annualSalesCents,
+      grossRevenueCents,
+      totalRefundsCents,
+      totalOrders: (orders ?? []).length,
+      paidOrderCount,
+      pendingOrders,
+      shippedOrders,
+      totalUnitsSold,
+      averageOrderValueCents: paidOrderCount > 0 ? Math.round(grossRevenueCents / paidOrderCount) : 0,
+      totalShippingChargedCents,
+      totalActualShippingCents,
+      estimatedProfitCents: paidOrderCount > 0 && hasProfitInputs ? profitAccumulatedCents : null,
+      outOfStockCount: outOfStockProducts.length,
+      lowStockCount: lowStockItems.length,
+    },
+    dailySeries: Array.from(dailySeriesMap.entries()).map(([date, cents]) => ({ date, cents })),
+    topProducts,
+    outOfStockProducts,
+    lowStockItems,
+  };
+}
+
+export async function GET(request: Request): Promise<Response> {
+  try {
+    const url = new URL(request.url);
+    const resource = url.searchParams.get('resource') ?? 'dashboard';
+    const allowedRoles =
+      resource === 'dashboard' || resource === 'customers' || resource === 'shipping'
+        ? (['owner', 'admin', 'fulfillment'] as const)
+        : (['owner', 'admin'] as const);
+
+    const auth = await requireAdmin(request, [...allowedRoles]);
+    if (!auth.ok) return auth.response;
+
+    const supabase = getSupabaseAdmin();
+
+    switch (resource) {
+      case 'dashboard': {
+        const dashboard = await getDashboardPayload();
+        return jsonResponse(dashboard);
+      }
+
+      case 'customers': {
+        const q = (url.searchParams.get('q') ?? '').trim().replace(/[%(),*]/g, '');
+        let query = supabase
+          .from('customers')
+          .select('*, customer_addresses(*)')
+          .order('created_at', { ascending: false })
+          .limit(200);
+        if (q) {
+          query = query.or(
+            `email.ilike.%${q}%,first_name.ilike.%${q}%,last_name.ilike.%${q}%`
+          );
+        }
+        const { data: customers, error } = await query;
+        if (error) return errorResponse('Failed to load customers', 500);
+
+        const customerId = url.searchParams.get('customerId');
+        let orders: unknown[] = [];
+        if (customerId) {
+          const { data: ordRows } = await supabase
+            .from('orders')
+            .select('id, order_number, payment_status, order_status, total_cents, created_at')
+            .eq('customer_id', customerId)
+            .order('created_at', { ascending: false });
+          orders = ordRows ?? [];
+        }
+        return jsonResponse({ customers: customers ?? [], orders });
+      }
+
+      case 'discounts': {
+        const { data, error } = await supabase
+          .from('discount_codes')
+          .select('*')
+          .order('created_at', { ascending: false });
+        if (error) return errorResponse('Failed to load discount codes', 500);
+        return jsonResponse({ discounts: data ?? [] });
+      }
+
+      case 'shipping': {
+        const [{ data: rules, error }, { data: settings }] = await Promise.all([
+          supabase.from('shipping_rules').select('*').order('priority', { ascending: true }),
+          supabase.from('store_settings').select('enabled_zones').eq('id', 'default').single(),
+        ]);
+        if (error) return errorResponse('Failed to load shipping rules', 500);
+        return jsonResponse({ rules: rules ?? [], enabledZones: settings?.enabled_zones ?? {} });
+      }
+
+      case 'settings': {
+        const { data, error } = await supabase
+          .from('store_settings')
+          .select('*')
+          .eq('id', 'default')
+          .single();
+        if (error) return errorResponse('Failed to load store settings', 500);
+        return jsonResponse({ settings: data });
+      }
+
+      case 'tax': {
+        const [{ data: settings }, { data: orders }] = await Promise.all([
+          supabase
+            .from('store_settings')
+            .select('stripe_tax_enabled, tax_registrations, default_tax_code')
+            .eq('id', 'default')
+            .single(),
+          supabase
+            .from('orders')
+            .select('order_number, shipping_address, tax_cents, subtotal_cents, total_cents, paid_at')
+            .in('payment_status', ['paid', 'partially_refunded', 'refunded'])
+            .order('paid_at', { ascending: false })
+            .limit(500),
+        ]);
+
+        const byState = new Map<string, { state: string; orders: number; taxCents: number; taxableSalesCents: number }>();
+        let totalTaxCollectedCents = 0;
+
+        for (const o of orders ?? []) {
+          const addr = (o.shipping_address ?? {}) as Record<string, unknown>;
+          const state = String(addr.state ?? 'UNKNOWN');
+          const taxCents = Number(o.tax_cents ?? 0);
+          totalTaxCollectedCents += taxCents;
+          const prev = byState.get(state) ?? { state, orders: 0, taxCents: 0, taxableSalesCents: 0 };
+          prev.orders += 1;
+          prev.taxCents += taxCents;
+          prev.taxableSalesCents += Number(o.subtotal_cents ?? 0);
+          byState.set(state, prev);
+        }
+
+        return jsonResponse({
+          stripeTaxEnabled: Boolean(settings?.stripe_tax_enabled),
+          taxRegistrations: settings?.tax_registrations ?? [],
+          defaultTaxCode: settings?.default_tax_code ?? 'txcd_99999999',
+          totalTaxCollectedCents,
+          byState: Array.from(byState.values()).sort((a, b) => b.taxCents - a.taxCents),
+        });
+      }
+
+      case 'audit': {
+        const [{ data: auditLogs }, { data: webhookEvents }, { data: emailLogs }, { data: contactMessages }] =
+          await Promise.all([
+            supabase.from('audit_logs').select('*').order('created_at', { ascending: false }).limit(100),
+            supabase.from('webhook_events').select('*').order('processed_at', { ascending: false }).limit(50),
+            supabase.from('email_logs').select('*').order('last_attempt_at', { ascending: false }).limit(80),
+            supabase.from('contact_messages').select('*').order('created_at', { ascending: false }).limit(50),
+          ]);
+        return jsonResponse({
+          auditLogs: auditLogs ?? [],
+          webhookEvents: webhookEvents ?? [],
+          emailLogs: emailLogs ?? [],
+          contactMessages: contactMessages ?? [],
+        });
+      }
+
+      default:
+        return errorResponse('Unknown resource', 400);
+    }
+  } catch (err) {
+    console.error('[api/admin/manage] GET unexpected:', err);
+    return errorResponse('Server error', 500);
+  }
+}
+
+export async function POST(request: Request): Promise<Response> {
+  try {
+    const auth = await requireAdmin(request, ['owner', 'admin']);
+    if (!auth.ok) return auth.response;
+
+    const url = new URL(request.url);
+    const resource = url.searchParams.get('resource');
+    const parsedBody = await parseJsonBody(request);
+    if (!parsedBody.ok) return parsedBody.response;
+    const supabase = getSupabaseAdmin();
+
+    if (resource === 'discounts') {
+      const parsed = adminDiscountSchema.safeParse(parsedBody.data);
+      if (!parsed.success) {
+        return errorResponse(parsed.error.issues[0]?.message ?? 'Invalid discount payload', 400);
+      }
+      const d = parsed.data;
+      const payload = {
+        code: d.code,
+        description: d.description ?? null,
+        type: d.type,
+        value: d.value,
+        min_subtotal_cents: d.minSubtotalCents,
+        applicable_product_ids: d.applicableProductIds ?? null,
+        max_uses: d.maxUses ?? null,
+        starts_at: d.startsAt || null,
+        expires_at: d.expiresAt || null,
+        active: d.active,
+      };
+      const query = d.id
+        ? supabase.from('discount_codes').update(payload).eq('id', d.id).select('*').single()
+        : supabase.from('discount_codes').insert(payload).select('*').single();
+
+      const { data, error } = await query;
+      if (error) return errorResponse(error.message, 400);
+
+      await writeAuditLog({
+        request,
+        actorUserId: auth.admin.authUserId,
+        actorEmail: auth.admin.email,
+        action: d.id ? 'discount_updated' : 'discount_created',
+        resourceType: 'discount_codes',
+        resourceId: String(data.id),
+        changes: payload,
+      });
+
+      return jsonResponse({ discount: data }, d.id ? 200 : 201);
+    }
+
+    if (resource === 'shipping') {
+      const parsed = adminShippingRuleSchema.safeParse(parsedBody.data);
+      if (!parsed.success) {
+        return errorResponse(parsed.error.issues[0]?.message ?? 'Invalid shipping rule payload', 400);
+      }
+      const s = parsed.data;
+      const payload = {
+        name: s.name,
+        description: s.description ?? null,
+        rule_type: s.ruleType,
+        base_rate_cents: s.baseRateCents,
+        per_item_rate_cents: s.perItemRateCents,
+        free_threshold_cents: s.freeThresholdCents ?? null,
+        min_quantity: s.minQuantity,
+        max_quantity: s.maxQuantity ?? null,
+        zone_type: s.zoneType,
+        states: s.states,
+        estimated_prep_days: s.estimatedPrepDays,
+        estimated_delivery_text: s.estimatedDeliveryText,
+        priority: s.priority,
+        active: s.active,
+      };
+      const query = s.id
+        ? supabase.from('shipping_rules').update(payload).eq('id', s.id).select('*').single()
+        : supabase.from('shipping_rules').insert(payload).select('*').single();
+
+      const { data, error } = await query;
+      if (error) return errorResponse(error.message, 400);
+
+      await writeAuditLog({
+        request,
+        actorUserId: auth.admin.authUserId,
+        actorEmail: auth.admin.email,
+        action: s.id ? 'shipping_rule_updated' : 'shipping_rule_created',
+        resourceType: 'shipping_rules',
+        resourceId: String(data.id),
+        changes: payload,
+      });
+
+      return jsonResponse({ rule: data }, s.id ? 200 : 201);
+    }
+
+    return errorResponse('Unsupported POST resource', 400);
+  } catch (err) {
+    console.error('[api/admin/manage] POST unexpected:', err);
+    return errorResponse('Server error', 500);
+  }
+}
+
+export async function PATCH(request: Request): Promise<Response> {
+  try {
+    const auth = await requireAdmin(request, ['owner', 'admin']);
+    if (!auth.ok) return auth.response;
+
+    const url = new URL(request.url);
+    const resource = url.searchParams.get('resource');
+    const parsedBody = await parseJsonBody(request);
+    if (!parsedBody.ok) return parsedBody.response;
+    const supabase = getSupabaseAdmin();
+    const body = parsedBody.data as Record<string, unknown>;
+
+    if (resource === 'settings' || resource === 'shipping-zones') {
+      const allowed: Record<string, unknown> = {};
+      if (typeof body.store_name === 'string') allowed.store_name = body.store_name.trim();
+      if (typeof body.logo_url === 'string') allowed.logo_url = body.logo_url.trim();
+      if (typeof body.contact_email === 'string') allowed.contact_email = body.contact_email.trim();
+      if (typeof body.support_phone === 'string') allowed.support_phone = body.support_phone.trim();
+      if (typeof body.business_address === 'string') allowed.business_address = body.business_address.trim();
+      if (typeof body.commerce_live_enabled === 'boolean') {
+        allowed.commerce_live_enabled = body.commerce_live_enabled;
+      }
+      if (body.enabled_zones && typeof body.enabled_zones === 'object') {
+        allowed.enabled_zones = body.enabled_zones;
+      }
+      if (typeof body.stripe_tax_enabled === 'boolean') {
+        allowed.stripe_tax_enabled = body.stripe_tax_enabled;
+      }
+      if (Array.isArray(body.tax_registrations)) {
+        allowed.tax_registrations = body.tax_registrations;
+      }
+      if (typeof body.default_tax_code === 'string') {
+        allowed.default_tax_code = body.default_tax_code.trim();
+      }
+      if (typeof body.low_stock_alert_threshold === 'number') {
+        allowed.low_stock_alert_threshold = Math.max(0, Math.round(body.low_stock_alert_threshold));
+      }
+      if (typeof body.admin_notification_email === 'string') {
+        allowed.admin_notification_email = body.admin_notification_email.trim();
+      }
+      if (body.notification_preferences && typeof body.notification_preferences === 'object') {
+        allowed.notification_preferences = body.notification_preferences;
+      }
+      if (body.policies && typeof body.policies === 'object') {
+        allowed.policies = body.policies;
+      }
+
+      const { data, error } = await supabase
+        .from('store_settings')
+        .update(allowed)
+        .eq('id', 'default')
+        .select('*')
+        .single();
+
+      if (error) return errorResponse(error.message, 400);
+
+      await writeAuditLog({
+        request,
+        actorUserId: auth.admin.authUserId,
+        actorEmail: auth.admin.email,
+        action: 'store_settings_updated',
+        resourceType: 'store_settings',
+        resourceId: 'default',
+        changes: allowed,
+      });
+
+      return jsonResponse({ settings: data });
+    }
+
+    if (resource === 'contact-message' && typeof body.id === 'string' && typeof body.status === 'string') {
+      const { data, error } = await supabase
+        .from('contact_messages')
+        .update({ status: body.status })
+        .eq('id', body.id)
+        .select('*')
+        .single();
+      if (error) return errorResponse(error.message, 400);
+      return jsonResponse({ message: data });
+    }
+
+    return errorResponse('Unsupported PATCH resource', 400);
+  } catch (err) {
+    console.error('[api/admin/manage] PATCH unexpected:', err);
+    return errorResponse('Server error', 500);
+  }
+}
+
+export async function DELETE(request: Request): Promise<Response> {
+  try {
+    const auth = await requireAdmin(request, ['owner', 'admin']);
+    if (!auth.ok) return auth.response;
+
+    const url = new URL(request.url);
+    const resource = url.searchParams.get('resource');
+    const id = url.searchParams.get('id');
+    if (!id) return errorResponse('id is required', 400);
+
+    const supabase = getSupabaseAdmin();
+    const table =
+      resource === 'discounts'
+        ? 'discount_codes'
+        : resource === 'shipping'
+          ? 'shipping_rules'
+          : null;
+
+    if (!table) return errorResponse('Unsupported DELETE resource', 400);
+
+    const { error } = await supabase.from(table).delete().eq('id', id);
+    if (error) return errorResponse(error.message, 400);
+
+    await writeAuditLog({
+      request,
+      actorUserId: auth.admin.authUserId,
+      actorEmail: auth.admin.email,
+      action: `${resource}_deleted`,
+      resourceType: table,
+      resourceId: id,
+    });
+
+    return jsonResponse({ deleted: true, id });
+  } catch (err) {
+    console.error('[api/admin/manage] DELETE unexpected:', err);
+    return errorResponse('Server error', 500);
+  }
+}

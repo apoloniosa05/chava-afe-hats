@@ -1,6 +1,7 @@
 import { motion } from 'motion/react';
 import { Trash2 } from 'lucide-react';
 import type { CartItem as CartItemType } from '@/types/cart';
+import { getEffectiveUnitPrice } from '@/lib/cartCalculations';
 import { formatPrice } from '@/lib/formatCurrency';
 import { QuantitySelector } from '@/components/ecommerce/QuantitySelector';
 
@@ -12,6 +13,8 @@ interface CartItemProps {
 }
 
 export function CartItem({ item, maxStock = null, onUpdateQuantity, onRemove }: CartItemProps) {
+  const unitPrice = getEffectiveUnitPrice(item);
+
   return (
     <motion.li
       layout
@@ -69,7 +72,7 @@ export function CartItem({ item, maxStock = null, onUpdateQuantity, onRemove }: 
           />
 
           <span className="font-body text-xs font-medium text-[var(--color-metallic)]">
-            {formatPrice(item.price, item.currency)}
+            {formatPrice(unitPrice, item.currency)}
           </span>
         </div>
       </div>

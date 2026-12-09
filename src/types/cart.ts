@@ -8,6 +8,7 @@ export interface CartItem {
   collection: string;
   image: string;
   price: number | null;
+  salePrice?: number | null;
   currency: 'MXN' | 'USD';
   quantity: number;
   variantId?: string;
@@ -18,4 +19,5 @@ export interface CartItem {
 export interface CartState {
   items: CartItem[];
   isOpen: boolean;
+  discountCode: string;
 }

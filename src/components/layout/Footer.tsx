@@ -1,4 +1,5 @@
 import { ArrowUp } from 'lucide-react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { SITE_CONFIG, type NavItem } from '@/config/site';
 import { Container } from '@/components/ui/Container';
 import { LogoLockup } from '@/components/ui/Logo';
@@ -12,9 +13,27 @@ export function Footer({ onSelectNav }: FooterProps) {
   const activeSupport = SITE_CONFIG.supportLinks.filter((link) => Boolean(link.href));
   const activeSocials = SITE_CONFIG.socialLinks.filter((link) => Boolean(link.href));
   const activeLegal = SITE_CONFIG.legalLinks.filter((link) => Boolean(link.href));
+  const location = useLocation();
+  const navigate = useNavigate();
 
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleHashNav = (item: NavItem, e: React.MouseEvent<HTMLAnchorElement>) => {
+    onSelectNav?.(item);
+    if (item.href.startsWith('/#')) {
+      e.preventDefault();
+      const hashId = item.href.slice(2);
+      if (location.pathname === '/') {
+        document.getElementById(hashId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else {
+        navigate('/');
+        window.setTimeout(() => {
+          document.getElementById(hashId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 120);
+      }
+    }
   };
 
   return (
@@ -24,13 +43,13 @@ export function Footer({ onSelectNav }: FooterProps) {
         <div className="grid grid-cols-1 gap-10 border-b border-[var(--color-border)] pb-12 md:grid-cols-12 md:gap-8">
           {/* Brand Column */}
           <div className="md:col-span-5">
-            <a
-              href="#inicio"
+            <Link
+              to="/"
               className="group inline-flex items-center"
               aria-label="CHAVA HATS × AFE HATS — Ir al inicio"
             >
               <LogoLockup size="md" />
-            </a>
+            </Link>
 
             <p className="mt-5 font-display text-2xl leading-tight tracking-tight text-[var(--color-text-primary)] sm:text-3xl">
               DOS MARCAS, DOS AMIGOS,{' '}
@@ -43,41 +62,51 @@ export function Footer({ onSelectNav }: FooterProps) {
           </div>
 
           {/* Navigation Column */}
-          <div className="md:col-span-3 md:col-start-7">
+          <div className="md:col-span-3 md:col-start-6">
             <h3 className="font-heading text-xs font-semibold tracking-[0.2em] text-[var(--color-metallic)]">
               NAVEGACIÓN
             </h3>
             <ul className="mt-4 space-y-2.5">
               {SITE_CONFIG.footerNavigation.map((item) => (
                 <li key={item.label}>
-                  <a
-                    href={item.href}
-                    onClick={() => onSelectNav?.(item)}
-                    className="font-body text-sm text-[var(--color-text-secondary)] transition-colors hover:text-[var(--color-text-primary)]"
-                  >
-                    {item.label}
-                  </a>
+                  {item.href.startsWith('/#') ? (
+                    <a
+                      href={item.href}
+                      onClick={(e) => handleHashNav(item, e)}
+                      className="font-body text-sm text-[var(--color-text-secondary)] transition-colors hover:text-[var(--color-text-primary)]"
+                    >
+                      {item.label}
+                    </a>
+                  ) : (
+                    <Link
+                      to={item.href}
+                      onClick={() => onSelectNav?.(item)}
+                      className="font-body text-sm text-[var(--color-text-secondary)] transition-colors hover:text-[var(--color-text-primary)]"
+                    >
+                      {item.label}
+                    </Link>
+                  )}
                 </li>
               ))}
             </ul>
           </div>
 
-          {/* Configurable Support & Social Columns (shown only when links are configured) */}
-          <div className="flex flex-col justify-between gap-6 md:col-span-3 md:items-end">
+          {/* Support & Social Columns */}
+          <div className="flex flex-col justify-between gap-6 md:col-span-4 md:items-end">
             {activeSupport.length > 0 && (
               <div className="w-full md:text-right">
                 <h3 className="font-heading text-xs font-semibold tracking-[0.2em] text-[var(--color-metallic)]">
-                  ATENCIÓN AL CLIENTE
+                  CUSTOMER CARE
                 </h3>
                 <ul className="mt-4 space-y-2.5">
                   {activeSupport.map((item) => (
                     <li key={item.label}>
-                      <a
-                        href={item.href ?? '#'}
+                      <Link
+                        to={item.href ?? '/'}
                         className="font-body text-sm text-[var(--color-text-secondary)] transition-colors hover:text-[var(--color-text-primary)]"
                       >
                         {item.label}
-                      </a>
+                      </Link>
                     </li>
                   ))}
                 </ul>
@@ -124,24 +153,19 @@ export function Footer({ onSelectNav }: FooterProps) {
         {/* Bottom Legal & Copyright Row */}
         <div className="mt-8 flex flex-col items-start justify-between gap-4 text-xs text-[var(--color-text-secondary)] sm:flex-row sm:items-center">
           <p>
-            © {currentYear} {SITE_CONFIG.name}. Todos los derechos reservados.
+            © {currentYear} {SITE_CONFIG.name}. All rights reserved.
           </p>
 
           <div className="flex flex-wrap items-center gap-5">
             {activeLegal.map((item) => (
-              <a
+              <Link
                 key={item.label}
-                href={item.href ?? '#'}
+                to={item.href ?? '/'}
                 className="transition-colors hover:text-[var(--color-text-primary)]"
               >
                 {item.label}
-              </a>
+              </Link>
             ))}
-            {SITE_CONFIG.demoMode && (
-              <span className="font-heading text-[11px] tracking-[0.16em] text-[var(--color-metallic)]/75">
-                EDICIÓN DE LANZAMIENTO · DEMO
-              </span>
-            )}
           </div>
         </div>
       </Container>

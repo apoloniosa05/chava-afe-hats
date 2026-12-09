@@ -63,6 +63,13 @@ export function isSupabaseCatalogEnabled(): boolean {
   return getSupabaseConfig() !== null;
 }
 
+function cacheProducts(items: Product[]): Product[] {
+  for (const item of items) {
+    productCache.set(item.id, item);
+  }
+  return items;
+}
+
 function mapDbProduct(row: DbProductRow): Product {
   const sortedVariants = [...(row.product_variants ?? [])].sort((a, b) => {
     if (a.is_primary !== b.is_primary) return a.is_primary ? -1 : 1;
@@ -154,6 +161,32 @@ async function querySupabaseProducts(
   return { rows, total };
 }
 
+async function tryApiCatalog(
+  params: URLSearchParams,
+  signal?: AbortSignal
+): Promise<{ configured: boolean; items: Product[]; total: number; hasMore: boolean } | null> {
+  try {
+    const res = await fetch(`/api/catalog?${params.toString()}`, { signal });
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      configured?: boolean;
+      items?: Product[];
+      total?: number;
+      hasMore?: boolean;
+    };
+    if (!data.configured || !Array.isArray(data.items)) return null;
+    return {
+      configured: true,
+      items: cacheProducts(data.items),
+      total: Number(data.total ?? data.items.length),
+      hasMore: Boolean(data.hasMore),
+    };
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') throw err;
+    return null;
+  }
+}
+
 export async function fetchCatalogPage(options: {
   brand?: BrandId | 'all';
   limit?: number;
@@ -161,6 +194,20 @@ export async function fetchCatalogPage(options: {
   signal?: AbortSignal;
 }): Promise<CatalogPageResult> {
   const { brand = 'all', limit = 12, offset = 0, signal } = options;
+
+  const apiParams = new URLSearchParams({
+    brand,
+    limit: String(limit),
+    offset: String(offset),
+  });
+  const apiRes = await tryApiCatalog(apiParams, signal);
+  if (apiRes) {
+    return {
+      items: apiRes.items,
+      total: apiRes.total,
+      hasMore: apiRes.hasMore,
+    };
+  }
 
   if (!isSupabaseCatalogEnabled()) {
     const local = PRODUCTS.filter((p) => p.published && (brand === 'all' || p.brand === brand));
@@ -203,6 +250,10 @@ export async function searchCatalog(
   const trimmed = query.trim();
   if (!trimmed) return [];
 
+  const apiParams = new URLSearchParams({ q: trimmed, limit: String(limit) });
+  const apiRes = await tryApiCatalog(apiParams, signal);
+  if (apiRes) return apiRes.items;
+
   if (!isSupabaseCatalogEnabled()) {
     const q = trimmed.toLowerCase();
     return PRODUCTS.filter(
@@ -229,6 +280,10 @@ export async function searchCatalog(
 }
 
 export async function fetchFeaturedCatalog(limit = 4, signal?: AbortSignal): Promise<Product[]> {
+  const apiParams = new URLSearchParams({ featured: 'true', limit: String(limit) });
+  const apiRes = await tryApiCatalog(apiParams, signal);
+  if (apiRes && apiRes.items.length > 0) return apiRes.items;
+
   if (!isSupabaseCatalogEnabled()) {
     return PRODUCTS.filter((p) => p.published && p.featured).slice(0, limit);
   }

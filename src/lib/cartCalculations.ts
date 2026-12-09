@@ -16,13 +16,24 @@ export interface CartSubtotalSummary {
   formattedSubtotal: string;
 }
 
-/**
- * Calcula el subtotal en centavos enteros para evitar errores de coma flotante.
- * Si algún producto no tiene precio confirmado, evita mostrar "$0.00" engañoso.
- */
+export function getEffectiveUnitPrice(item: {
+  price: number | null;
+  salePrice?: number | null;
+}): number | null {
+  if (item.price === null) return null;
+  if (
+    typeof item.salePrice === 'number' &&
+    item.salePrice > 0 &&
+    item.salePrice < item.price
+  ) {
+    return item.salePrice;
+  }
+  return item.price;
+}
+
 export function calculateCartSubtotal(
   items: CartItem[],
-  currency: 'MXN' | 'USD' = 'MXN'
+  currency: 'MXN' | 'USD' = 'USD'
 ): CartSubtotalSummary {
   if (items.length === 0) {
     return {
@@ -32,7 +43,7 @@ export function calculateCartSubtotal(
     };
   }
 
-  const hasUnconfirmedPrices = items.some((item) => item.price === null);
+  const hasUnconfirmedPrices = items.some((item) => getEffectiveUnitPrice(item) === null);
   if (hasUnconfirmedPrices) {
     return {
       hasUnconfirmedPrices: true,
@@ -42,7 +53,8 @@ export function calculateCartSubtotal(
   }
 
   const subtotalCents = items.reduce((total, item) => {
-    const unitCents = Math.round((item.price ?? 0) * 100);
+    const unit = getEffectiveUnitPrice(item) ?? 0;
+    const unitCents = Math.round(unit * 100);
     return total + unitCents * item.quantity;
   }, 0);
 
@@ -53,9 +65,6 @@ export function calculateCartSubtotal(
   };
 }
 
-/**
- * Valida y sanea los artículos recuperados desde LocalStorage contra el catálogo activo.
- */
 export function sanitizeStoredCart(raw: unknown, catalog: Product[]): CartItem[] {
   if (!Array.isArray(raw)) return [];
 
@@ -76,18 +85,19 @@ export function sanitizeStoredCart(raw: unknown, catalog: Product[]): CartItem[]
     const rawQty = record.quantity;
     if (typeof rawQty !== 'number' || !Number.isInteger(rawQty) || rawQty < 1) continue;
 
-    let safeQty = rawQty;
-    if (typeof product.stock === 'number' && product.stock >= 0) {
-      if (product.stock === 0) continue;
-      safeQty = Math.min(safeQty, product.stock);
-    }
-
     const variantId = typeof record.variantId === 'string' ? record.variantId : undefined;
     const matchedVariant = variantId
       ? product.variants.find((variant) => variant.id === variantId)
       : undefined;
 
     if (variantId && !matchedVariant) continue;
+
+    const effectiveStock = matchedVariant?.stock ?? product.stock;
+    let safeQty = rawQty;
+    if (typeof effectiveStock === 'number' && effectiveStock >= 0) {
+      if (effectiveStock === 0) continue;
+      safeQty = Math.min(safeQty, effectiveStock);
+    }
 
     const key = getCartItemKey(product.id, matchedVariant?.id);
     const existing = sanitized.get(key);
@@ -96,22 +106,23 @@ export function sanitizeStoredCart(raw: unknown, catalog: Product[]): CartItem[]
     if (existing) {
       const combined = existing.quantity + safeQty;
       existing.quantity =
-        typeof product.stock === 'number' ? Math.min(combined, product.stock) : combined;
+        typeof effectiveStock === 'number' ? Math.min(combined, effectiveStock) : combined;
       continue;
     }
 
     sanitized.set(key, {
       productId: product.id,
-      sku: product.sku,
+      sku: matchedVariant?.sku ?? product.sku,
       name: product.name,
       brand: product.brand,
       collection: product.collection,
-      image: primaryImage?.src ?? '',
-      price: product.price,
+      image: matchedVariant?.imageUrl ?? primaryImage?.src ?? '',
+      price: matchedVariant?.priceOverride ?? product.price,
+      salePrice: product.salePrice ?? null,
       currency: product.currency,
       quantity: safeQty,
       variantId: matchedVariant?.id,
-      variantLabel: matchedVariant?.name,
+      variantLabel: matchedVariant?.colorName ?? matchedVariant?.name,
       isDemo: product.isDemo,
     });
   }

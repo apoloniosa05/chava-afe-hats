@@ -17,6 +17,7 @@ import { Newsletter } from '@/components/sections/Newsletter';
 import { ProductQuickView } from '@/components/ecommerce/ProductQuickView';
 import { CartDrawer } from '@/components/ecommerce/CartDrawer';
 import { SearchDialog } from '@/components/ecommerce/SearchDialog';
+import { StructuredData } from '@/components/seo/StructuredData';
 import type { BrandFilter } from '@/components/ecommerce/ProductFilters';
 
 export function Home() {
@@ -65,6 +66,7 @@ export function Home() {
 
   return (
     <div className="min-h-svh bg-[var(--color-background)] text-[var(--color-text-primary)]">
+      <StructuredData />
       <AnnouncementBar />
       <Header
         onOpenCart={handleOpenCart}

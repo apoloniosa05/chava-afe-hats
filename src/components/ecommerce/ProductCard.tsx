@@ -23,6 +23,21 @@ export function ProductCard({ product, index, onQuickView }: ProductCardProps) {
   const angleImage = product.images.find((img) => img.view === 'angle');
   const hasAngle = Boolean(angleImage);
 
+  const isOutOfStock =
+    product.status === 'out_of_stock' ||
+    product.available === false ||
+    (typeof product.stock === 'number' && product.stock <= 0);
+
+  const threshold = product.lowStockThreshold ?? 3;
+  const isLowStock =
+    !isOutOfStock && typeof product.stock === 'number' && product.stock > 0 && product.stock <= threshold;
+
+  const hasSale =
+    typeof product.salePrice === 'number' &&
+    typeof product.price === 'number' &&
+    product.salePrice > 0 &&
+    product.salePrice < product.price;
+
   const handleAddToBag = () => {
     const result = addItem(product, 1);
     if (!result.ok) {
@@ -71,7 +86,8 @@ export function ProductCard({ product, index, onQuickView }: ProductCardProps) {
             decoding="async"
             className={cn(
               'h-full w-full object-cover object-center transition-transform duration-500 ease-out',
-              hasAngle && 'group-hover:scale-[1.03]'
+              hasAngle && 'group-hover:scale-[1.03]',
+              isOutOfStock && 'opacity-65'
             )}
           />
         )}
@@ -93,11 +109,27 @@ export function ProductCard({ product, index, onQuickView }: ProductCardProps) {
           />
         )}
 
-        {/* Top Bar: Brand Tag + Touch Angle Toggle */}
-        <div className="absolute inset-x-3 top-3 z-10 flex items-center justify-between gap-2">
-          <span className="rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)]/85 px-2.5 py-1 font-heading text-[10px] font-medium tracking-[0.18em] text-[var(--color-metallic)] backdrop-blur-sm">
-            {product.collection}
-          </span>
+        {/* Top Bar: Brand Tag + Stock/Sale Badge + Touch Angle Toggle */}
+        <div className="absolute inset-x-3 top-3 z-10 flex items-start justify-between gap-2">
+          <div className="flex flex-col items-start gap-1.5">
+            <span className="rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)]/85 px-2.5 py-1 font-heading text-[10px] font-medium tracking-[0.18em] text-[var(--color-metallic)] backdrop-blur-sm">
+              {product.collection}
+            </span>
+
+            {isOutOfStock ? (
+              <span className="rounded-[2px] border border-[var(--color-metallic)]/40 bg-[var(--color-background)]/90 px-2 py-0.5 font-heading text-[10px] font-semibold tracking-[0.16em] text-[var(--color-text-secondary)]">
+                SOLD OUT
+              </span>
+            ) : isLowStock ? (
+              <span className="rounded-[2px] border border-[var(--color-primary)] bg-[var(--color-background)]/90 px-2 py-0.5 font-heading text-[10px] font-semibold tracking-[0.16em] text-[var(--color-primary-hover)]">
+                ONLY {product.stock} LEFT
+              </span>
+            ) : hasSale ? (
+              <span className="rounded-[2px] border border-[var(--color-primary)] bg-[var(--color-primary)] px-2 py-0.5 font-heading text-[10px] font-semibold tracking-[0.16em] text-[var(--color-text-primary)]">
+                SALE
+              </span>
+            ) : null}
+          </div>
 
           {hasAngle && (
             <button
@@ -155,20 +187,39 @@ export function ProductCard({ product, index, onQuickView }: ProductCardProps) {
               </button>
             </h3>
 
-            <span className="font-body text-xs font-medium text-[var(--color-metallic)] sm:text-sm">
-              {formatPrice(product.price, product.currency)}
-            </span>
+            <div className="flex shrink-0 items-baseline gap-2">
+              {hasSale ? (
+                <>
+                  <span className="font-body text-xs font-semibold text-[var(--color-primary-hover)] sm:text-sm">
+                    {formatPrice(product.salePrice ?? null, product.currency)}
+                  </span>
+                  <span className="font-body text-[11px] text-[var(--color-text-secondary)] line-through">
+                    {formatPrice(product.price, product.currency)}
+                  </span>
+                </>
+              ) : (
+                <span className="font-body text-xs font-medium text-[var(--color-metallic)] sm:text-sm">
+                  {formatPrice(product.price, product.currency)}
+                </span>
+              )}
+            </div>
           </div>
         </div>
 
         <div className="mt-5 border-t border-[var(--color-border)]/70 pt-4">
           <button
             type="button"
+            disabled={isOutOfStock}
             onClick={handleAddToBag}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] px-4 py-2.5 font-heading text-xs font-semibold tracking-[0.16em] text-[var(--color-text-primary)] transition-all duration-200 hover:border-[var(--color-primary)] hover:bg-[var(--color-primary)] cursor-pointer"
+            className={cn(
+              'inline-flex w-full items-center justify-center gap-2 rounded-[2px] border px-4 py-2.5 font-heading text-xs font-semibold tracking-[0.16em] transition-all duration-200',
+              isOutOfStock
+                ? 'cursor-not-allowed border-[var(--color-border)] bg-[var(--color-background)]/50 text-[var(--color-text-secondary)]/60'
+                : 'cursor-pointer border-[var(--color-border)] bg-[var(--color-background)] text-[var(--color-text-primary)] hover:border-[var(--color-primary)] hover:bg-[var(--color-primary)]'
+            )}
           >
             <ShoppingBag className="h-3.5 w-3.5" strokeWidth={1.85} />
-            <span>AGREGAR A LA BOLSA</span>
+            <span>{isOutOfStock ? 'AGOTADO' : 'AGREGAR A LA BOLSA'}</span>
           </button>
         </div>
       </div>

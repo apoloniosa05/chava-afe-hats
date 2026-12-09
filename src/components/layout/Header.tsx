@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { Menu, Search, ShoppingBag } from 'lucide-react';
+import { Menu, Search, ShoppingBag, User } from 'lucide-react';
 import { SITE_CONFIG, type NavItem } from '@/config/site';
 import { useCart } from '@/hooks/useCart';
 import { Container } from '@/components/ui/Container';
@@ -19,6 +20,8 @@ export function Header({ onOpenCart, onOpenSearch, onSelectNav }: HeaderProps) {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const location = useLocation();
+  const navigate = useNavigate();
 
   useEffect(() => {
     const handleScroll = () => {
@@ -38,6 +41,23 @@ export function Header({ onOpenCart, onOpenSearch, onSelectNav }: HeaderProps) {
     }
   };
 
+  const handleNavClick = (item: NavItem, event: React.MouseEvent<HTMLAnchorElement>) => {
+    onSelectNav?.(item);
+    if (item.href.startsWith('/#')) {
+      const hashId = item.href.slice(2);
+      if (location.pathname === '/') {
+        event.preventDefault();
+        document.getElementById(hashId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else {
+        event.preventDefault();
+        navigate('/');
+        window.setTimeout(() => {
+          document.getElementById(hashId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 120);
+      }
+    }
+  };
+
   return (
     <>
       <header
@@ -50,30 +70,44 @@ export function Header({ onOpenCart, onOpenSearch, onSelectNav }: HeaderProps) {
       >
         <Container as="div" className="flex h-16 items-center justify-between sm:h-[74px]">
           {/* Brand Lockup */}
-          <a
-            href="#inicio"
+          <Link
+            to="/"
             className="group inline-flex shrink-0 items-center focus-visible:outline-none"
             aria-label="CHAVA HATS × AFE HATS — Ir al inicio"
           >
             <LogoLockup size="md" />
-          </a>
+          </Link>
 
           {/* Desktop Navigation */}
           <nav aria-label="Navegación principal" className="hidden lg:block">
-            <ul className="flex items-center gap-8 xl:gap-10">
+            <ul className="flex items-center gap-7 xl:gap-9">
               {SITE_CONFIG.navigation.map((item) => (
                 <li key={item.label}>
-                  <a
-                    href={item.href}
-                    onClick={() => onSelectNav?.(item)}
-                    className="group relative py-2 font-body text-xs font-medium uppercase tracking-[0.16em] text-[var(--color-metallic)] transition-colors duration-200 hover:text-[var(--color-text-primary)]"
-                  >
-                    {item.label}
-                    <span
-                      aria-hidden="true"
-                      className="absolute inset-x-0 -bottom-0.5 h-[2px] origin-left scale-x-0 bg-[var(--color-primary)] transition-transform duration-200 ease-out group-hover:scale-x-100"
-                    />
-                  </a>
+                  {item.href.startsWith('/#') ? (
+                    <a
+                      href={item.href}
+                      onClick={(e) => handleNavClick(item, e)}
+                      className="group relative py-2 font-body text-xs font-medium uppercase tracking-[0.16em] text-[var(--color-metallic)] transition-colors duration-200 hover:text-[var(--color-text-primary)]"
+                    >
+                      {item.label}
+                      <span
+                        aria-hidden="true"
+                        className="absolute inset-x-0 -bottom-0.5 h-[2px] origin-left scale-x-0 bg-[var(--color-primary)] transition-transform duration-200 ease-out group-hover:scale-x-100"
+                      />
+                    </a>
+                  ) : (
+                    <Link
+                      to={item.href}
+                      onClick={() => onSelectNav?.(item)}
+                      className="group relative py-2 font-body text-xs font-medium uppercase tracking-[0.16em] text-[var(--color-metallic)] transition-colors duration-200 hover:text-[var(--color-text-primary)]"
+                    >
+                      {item.label}
+                      <span
+                        aria-hidden="true"
+                        className="absolute inset-x-0 -bottom-0.5 h-[2px] origin-left scale-x-0 bg-[var(--color-primary)] transition-transform duration-200 ease-out group-hover:scale-x-100"
+                      />
+                    </Link>
+                  )}
                 </li>
               ))}
             </ul>
@@ -81,14 +115,24 @@ export function Header({ onOpenCart, onOpenSearch, onSelectNav }: HeaderProps) {
 
           {/* Actions */}
           <div className="flex items-center gap-1 sm:gap-2">
-            <button
-              type="button"
-              onClick={onOpenSearch}
-              aria-label="Buscar productos"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-[2px] text-[var(--color-text-primary)] transition-colors hover:bg-white/[0.06] hover:text-[var(--color-primary)] cursor-pointer"
+            {onOpenSearch && (
+              <button
+                type="button"
+                onClick={onOpenSearch}
+                aria-label="Buscar productos"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-[2px] text-[var(--color-text-primary)] transition-colors hover:bg-white/[0.06] hover:text-[var(--color-primary)] cursor-pointer"
+              >
+                <Search className="h-[19px] w-[19px]" strokeWidth={1.65} />
+              </button>
+            )}
+
+            <Link
+              to="/account"
+              aria-label="My Account"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-[2px] text-[var(--color-text-primary)] transition-colors hover:bg-white/[0.06] hover:text-[var(--color-primary)]"
             >
-              <Search className="h-[19px] w-[19px]" strokeWidth={1.65} />
-            </button>
+              <User className="h-[19px] w-[19px]" strokeWidth={1.65} />
+            </Link>
 
             <button
               type="button"

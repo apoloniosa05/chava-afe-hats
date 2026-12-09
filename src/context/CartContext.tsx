@@ -23,7 +23,14 @@ import type { Product } from '@/types/product';
 type CartAction =
   | { type: 'ADD_ITEM'; item: CartItem; maxStock: number | null }
   | { type: 'REMOVE_ITEM'; productId: string; variantId?: string }
-  | { type: 'UPDATE_QUANTITY'; productId: string; variantId?: string; quantity: number; maxStock: number | null }
+  | {
+      type: 'UPDATE_QUANTITY';
+      productId: string;
+      variantId?: string;
+      quantity: number;
+      maxStock: number | null;
+    }
+  | { type: 'SET_DISCOUNT_CODE'; code: string }
   | { type: 'CLEAR_CART' }
   | { type: 'OPEN_CART' }
   | { type: 'CLOSE_CART' };
@@ -80,8 +87,11 @@ function cartReducer(state: CartState, action: CartAction): CartState {
       };
     }
 
+    case 'SET_DISCOUNT_CODE':
+      return { ...state, discountCode: action.code.trim().toUpperCase() };
+
     case 'CLEAR_CART':
-      return { ...state, items: [] };
+      return { ...state, items: [], discountCode: '' };
 
     case 'OPEN_CART':
       return { ...state, isOpen: true };
@@ -102,11 +112,13 @@ export interface AddToCartResult {
 export interface CartContextValue {
   items: CartItem[];
   isOpen: boolean;
+  discountCode: string;
   totalItems: number;
   subtotal: CartSubtotalSummary;
   addItem: (product: Product, quantity?: number, variantId?: string) => AddToCartResult;
   removeItem: (productId: string, variantId?: string) => void;
   updateQuantity: (productId: string, quantity: number, variantId?: string) => void;
+  setDiscountCode: (code: string) => void;
   clearCart: () => void;
   openCart: () => void;
   closeCart: () => void;
@@ -116,17 +128,35 @@ export interface CartContextValue {
 export const CartContext = createContext<CartContextValue | null>(null);
 
 function loadInitialCartState(): CartState {
+  const discountCode = readSafeLocalStorage<string>(
+    SITE_CONFIG.commerce.discountStorageKey,
+    '',
+    (raw) => (typeof raw === 'string' ? raw.trim().toUpperCase() : '')
+  );
+
   if (isSupabaseCatalogEnabled()) {
     const items = readSafeLocalStorage<CartItem[]>(SITE_CONFIG.commerce.cartStorageKey, [], (raw) =>
-      Array.isArray(raw) ? (raw as CartItem[]).filter((i) => i && typeof i.productId === 'string') : []
+      Array.isArray(raw)
+        ? (raw as CartItem[]).filter(
+            (i) =>
+              i &&
+              typeof i.productId === 'string' &&
+              typeof i.sku === 'string' &&
+              typeof i.name === 'string' &&
+              typeof i.brand === 'string' &&
+              Number.isInteger(i.quantity) &&
+              i.quantity > 0
+          )
+        : []
     );
-    return { items, isOpen: false };
+    return { items, isOpen: false, discountCode };
   }
+
   const catalog = getPublishedProducts();
   const items = readSafeLocalStorage<CartItem[]>(SITE_CONFIG.commerce.cartStorageKey, [], (raw) =>
     sanitizeStoredCart(raw, catalog)
   );
-  return { items, isOpen: false };
+  return { items, isOpen: false, discountCode };
 }
 
 export function CartProvider({ children }: { children: ReactNode }) {
@@ -136,34 +166,51 @@ export function CartProvider({ children }: { children: ReactNode }) {
     writeSafeLocalStorage(SITE_CONFIG.commerce.cartStorageKey, state.items);
   }, [state.items]);
 
+  useEffect(() => {
+    writeSafeLocalStorage(SITE_CONFIG.commerce.discountStorageKey, state.discountCode);
+  }, [state.discountCode]);
+
   const addItem = useCallback(
     (product: Product, quantity = 1, variantId?: string): AddToCartResult => {
-      if (!product.published || product.available === false) {
-        return { ok: false, reason: 'Esta pieza no está disponible en este momento.' };
+      if (!product.published || product.available === false || product.status === 'out_of_stock') {
+        return { ok: false, reason: 'This item is currently sold out or unavailable.' };
       }
 
       if (!Number.isInteger(quantity) || quantity < 1) {
-        return { ok: false, reason: 'La cantidad debe ser un entero positivo.' };
+        return { ok: false, reason: 'Quantity must be a positive integer.' };
       }
 
       if (typeof product.stock === 'number' && product.stock === 0) {
-        return { ok: false, reason: 'Sin inventario disponible.' };
+        return { ok: false, reason: 'Out of stock.' };
       }
 
       const matchedVariant = variantId
         ? product.variants.find((variant) => variant.id === variantId)
-        : undefined;
+        : product.variants.find((v) => v.isPrimary && (v.stock ?? 1) > 0) ??
+          product.variants.find((v) => (v.stock ?? 1) > 0) ??
+          product.variants[0];
 
-      const effectiveStock = matchedVariant?.stock ?? product.stock;
+      const effectiveStock = matchedVariant?.stock ?? product.stock ?? null;
       if (typeof effectiveStock === 'number' && effectiveStock === 0) {
-        return { ok: false, reason: 'Sin inventario disponible.' };
+        return { ok: false, reason: 'Selected option is out of stock.' };
+      }
+
+      const currentInCart =
+        state.items.find(
+          (i) => getCartItemKey(i.productId, i.variantId) === getCartItemKey(product.id, matchedVariant?.id)
+        )?.quantity ?? 0;
+
+      if (typeof effectiveStock === 'number' && currentInCart >= effectiveStock) {
+        return { ok: false, reason: `Maximum available stock (${effectiveStock}) is already in your bag.` };
       }
 
       const primaryImage =
         product.images.find((img) => img.view === 'front') ?? product.images[0];
 
       const safeQty =
-        typeof effectiveStock === 'number' ? Math.min(quantity, effectiveStock) : quantity;
+        typeof effectiveStock === 'number'
+          ? Math.min(quantity, effectiveStock - currentInCart)
+          : quantity;
 
       dispatch({
         type: 'ADD_ITEM',
@@ -175,7 +222,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
           brand: product.brand,
           collection: product.collection,
           image: matchedVariant?.imageUrl ?? primaryImage?.src ?? '',
-          price: product.price,
+          price: matchedVariant?.priceOverride ?? product.price,
+          salePrice: product.salePrice ?? null,
           currency: product.currency,
           quantity: safeQty,
           variantId: matchedVariant?.id,
@@ -186,7 +234,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
       return { ok: true };
     },
-    []
+    [state.items]
   );
 
   const removeItem = useCallback((productId: string, variantId?: string) => {
@@ -207,6 +255,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const setDiscountCode = useCallback((code: string) => {
+    dispatch({ type: 'SET_DISCOUNT_CODE', code });
+  }, []);
+
   const clearCart = useCallback(() => {
     dispatch({ type: 'CLEAR_CART' });
   }, []);
@@ -221,7 +273,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const totalItems = useMemo(() => calculateTotalItems(state.items), [state.items]);
   const subtotal = useMemo(
-    () => calculateCartSubtotal(state.items, SITE_CONFIG.currency),
+    () => calculateCartSubtotal(state.items, state.items[0]?.currency ?? SITE_CONFIG.currency),
     [state.items]
   );
 
@@ -229,11 +281,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
     () => ({
       items: state.items,
       isOpen: state.isOpen,
+      discountCode: state.discountCode,
       totalItems,
       subtotal,
       addItem,
       removeItem,
       updateQuantity,
+      setDiscountCode,
       clearCart,
       openCart,
       closeCart,
@@ -241,11 +295,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
     [
       state.items,
       state.isOpen,
+      state.discountCode,
       totalItems,
       subtotal,
       addItem,
       removeItem,
       updateQuantity,
+      setDiscountCode,
       clearCart,
       openCart,
       closeCart,

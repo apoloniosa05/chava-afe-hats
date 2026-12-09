@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { X, ArrowUpRight } from 'lucide-react';
 import { SITE_CONFIG, type NavItem } from '@/config/site';
@@ -13,6 +14,8 @@ interface MobileMenuProps {
 
 export function MobileMenu({ isOpen, onClose, onSelectNav, returnFocusRef }: MobileMenuProps) {
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const location = useLocation();
+  const navigate = useNavigate();
 
   useEffect(() => {
     if (!isOpen) return;
@@ -41,9 +44,21 @@ export function MobileMenu({ isOpen, onClose, onSelectNav, returnFocusRef }: Mob
     };
   }, [isOpen, onClose, returnFocusRef]);
 
-  const handleLinkClick = (item: NavItem) => {
+  const handleLinkClick = (item: NavItem, e?: React.MouseEvent<HTMLAnchorElement>) => {
     onSelectNav?.(item);
     onClose();
+    if (item.href.startsWith('/#') && e) {
+      e.preventDefault();
+      const hashId = item.href.slice(2);
+      if (location.pathname === '/') {
+        document.getElementById(hashId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else {
+        navigate('/');
+        window.setTimeout(() => {
+          document.getElementById(hashId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 120);
+      }
+    }
   };
 
   return (
@@ -77,14 +92,14 @@ export function MobileMenu({ isOpen, onClose, onSelectNav, returnFocusRef }: Mob
             <div>
               {/* Top header */}
               <div className="flex items-center justify-between border-b border-[var(--color-border)] pb-5">
-                <a
-                  href="#inicio"
+                <Link
+                  to="/"
                   onClick={() => onClose()}
                   className="group inline-flex items-center"
                   aria-label="CHAVA HATS × AFE HATS — Inicio"
                 >
                   <LogoLockup size="sm" />
-                </a>
+                </Link>
                 <button
                   ref={closeButtonRef}
                   type="button"
@@ -110,17 +125,31 @@ export function MobileMenu({ isOpen, onClose, onSelectNav, returnFocusRef }: Mob
                         ease: [0.22, 1, 0.36, 1],
                       }}
                     >
-                      <a
-                        href={item.href}
-                        onClick={() => handleLinkClick(item)}
-                        className="group flex items-center justify-between py-4 font-display text-3xl tracking-tight text-[var(--color-text-primary)] transition-colors hover:text-[var(--color-primary)]"
-                      >
-                        <span>{item.label}</span>
-                        <ArrowUpRight
-                          className="h-5 w-5 text-[var(--color-metallic)] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--color-primary)]"
-                          strokeWidth={1.75}
-                        />
-                      </a>
+                      {item.href.startsWith('/#') ? (
+                        <a
+                          href={item.href}
+                          onClick={(e) => handleLinkClick(item, e)}
+                          className="group flex items-center justify-between py-4 font-display text-3xl tracking-tight text-[var(--color-text-primary)] transition-colors hover:text-[var(--color-primary)]"
+                        >
+                          <span>{item.label}</span>
+                          <ArrowUpRight
+                            className="h-5 w-5 text-[var(--color-metallic)] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--color-primary)]"
+                            strokeWidth={1.75}
+                          />
+                        </a>
+                      ) : (
+                        <Link
+                          to={item.href}
+                          onClick={() => handleLinkClick(item)}
+                          className="group flex items-center justify-between py-4 font-display text-3xl tracking-tight text-[var(--color-text-primary)] transition-colors hover:text-[var(--color-primary)]"
+                        >
+                          <span>{item.label}</span>
+                          <ArrowUpRight
+                            className="h-5 w-5 text-[var(--color-metallic)] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--color-primary)]"
+                            strokeWidth={1.75}
+                          />
+                        </Link>
+                      )}
                     </motion.li>
                   ))}
                 </ul>

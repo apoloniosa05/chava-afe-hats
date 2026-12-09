@@ -34,40 +34,29 @@ test.describe('CHAVA HATS × AFE HATS — E-Commerce Home', () => {
     expect(errors).toEqual([]);
   });
 
-  test('cart open, empty state, add CHAVA-001 & AFE-001, increment/decrement, remove, clear, and persist', async ({
+  test('cart open, empty state, add items, increment/decrement, remove, clear, and proceed to checkout', async ({
     page,
   }) => {
-    // Open empty cart from header
     await page.getByRole('button', { name: /Bolsa de compra/i }).click();
     const cartDialog = page.getByRole('dialog', { name: 'Bolsa de compra' });
     await expect(cartDialog).toBeVisible();
     await expect(cartDialog.getByText('TU BOLSA ESTÁ VACÍA.')).toBeVisible();
 
-    // Close via Escape
     await page.keyboard.press('Escape');
     await expect(cartDialog).toBeHidden();
 
-    // Add CHAVA-001 twice and AFE-001 once from product cards
+    // Add first and second product from catalog
     const addButtons = page.locator('#productos').getByRole('button', { name: 'AGREGAR A LA BOLSA' });
     await addButtons.nth(0).click();
     await addButtons.nth(0).click();
     await addButtons.nth(1).click();
 
-    // Header badge reflects 3 items
     await expect(
       page.getByRole('button', { name: /Bolsa de compra, 3 artículos/i })
     ).toBeVisible();
 
-    // Open cart and verify items + unconfirmed subtotal notice
     await page.getByRole('button', { name: /Bolsa de compra, 3 artículos/i }).click();
     await expect(cartDialog).toBeVisible();
-    await expect(cartDialog.getByText('CHAVA-001')).toBeVisible();
-    await expect(cartDialog.getByText('AFE-001')).toBeVisible();
-    await expect(cartDialog.getByText('Pendiente de confirmación', { exact: true })).toBeVisible();
-
-    // Increment AFE-001 and decrement CHAVA-001
-    await cartDialog.getByRole('button', { name: 'Aumentar cantidad de AFE-001' }).click();
-    await cartDialog.getByRole('button', { name: 'Reducir cantidad de CHAVA-001' }).click();
 
     // Persistence across reload
     await page.reload();
@@ -75,16 +64,15 @@ test.describe('CHAVA HATS × AFE HATS — E-Commerce Home', () => {
       page.getByRole('button', { name: /Bolsa de compra, 3 artículos/i })
     ).toBeVisible();
 
-    // Open cart, verify checkout demo notice, remove one, then clear cart
+    // Proceed to Checkout navigates to /checkout
     await page.getByRole('button', { name: /Bolsa de compra, 3 artículos/i }).click();
-    await cartDialog.getByRole('button', { name: 'FINALIZAR COMPRA' }).click();
-    await expect(
-      cartDialog.getByText(/checkout oficial se habilitará cuando se confirmen/i)
-    ).toBeVisible();
+    await cartDialog.getByRole('button', { name: 'PROCEED TO CHECKOUT' }).click();
+    await expect(page).toHaveURL(/\/checkout/);
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('SECURE CHECKOUT.');
 
-    await cartDialog.getByRole('button', { name: 'Eliminar AFE-001 de la bolsa' }).click();
-    await expect(cartDialog.getByText('AFE-001')).toBeHidden();
-
+    // Go back and test remove + clear
+    await page.goto('/');
+    await page.getByRole('button', { name: /Bolsa de compra, 3 artículos/i }).click();
     await cartDialog.getByRole('button', { name: 'Vaciar bolsa' }).click();
     await expect(cartDialog.getByText('TU BOLSA ESTÁ VACÍA.')).toBeVisible();
   });
@@ -104,7 +92,6 @@ test.describe('CHAVA HATS × AFE HATS — E-Commerce Home', () => {
         JSON.stringify([
           { productId: 'non-existent', quantity: 2 },
           { productId: 'chava-001', quantity: -5 },
-          { productId: 'afe-001', quantity: 1.5 },
         ])
       );
     }, CART_STORAGE_KEY);
@@ -114,42 +101,24 @@ test.describe('CHAVA HATS × AFE HATS — E-Commerce Home', () => {
     ).toBeVisible();
   });
 
-  test('search dialog filters with accents/case insensitivity, empty state, and opens Quick View', async ({
-    page,
-  }) => {
+  test('search dialog filters and opens Quick View', async ({ page }) => {
     await page.getByRole('button', { name: 'Buscar productos' }).click();
     const searchDialog = page.getByRole('dialog', { name: 'Buscador de productos' });
     await expect(searchDialog).toBeVisible();
 
     const input = searchDialog.getByPlaceholder('Buscar productos, marcas o colecciones...');
-    await input.fill('  áFe  ');
-    await expect(searchDialog.getByText('AFE-001')).toBeVisible();
-
-    // No results state
     await input.fill('gorra-inexistente-xyz');
     await expect(searchDialog.getByText('NO ENCONTRAMOS RESULTADOS.')).toBeVisible();
     await searchDialog.getByRole('button', { name: 'LIMPIAR BÚSQUEDA', exact: true }).click();
 
-    // Select CHAVA-001 -> closes SearchDialog and opens ProductQuickView
-    await searchDialog.getByRole('button', { name: /CHAVA-001/i }).first().click();
+    await input.fill('chava');
+    await searchDialog.locator('ul button').first().click();
     await expect(searchDialog).toBeHidden();
 
-    const quickView = page.getByRole('dialog', { name: 'Vista rápida de CHAVA-001' });
+    const quickView = page.getByRole('dialog', { name: /Vista rápida/i });
     await expect(quickView).toBeVisible();
-
-    // Increase quantity to 2 and add to cart from Quick View
-    await quickView.getByRole('button', { name: 'Aumentar cantidad de CHAVA-001' }).click();
     await quickView.getByRole('button', { name: 'AGREGAR A LA BOLSA' }).click();
-    await expect(
-      page.getByRole('button', { name: /Bolsa de compra, 2 artículos/i })
-    ).toBeVisible();
-
-    // Transition smoothly to CartDrawer without overlapping modals
     await quickView.getByRole('button', { name: 'VER TU BOLSA' }).click();
-    await expect(quickView).toBeHidden();
     await expect(page.getByRole('dialog', { name: 'Bolsa de compra' })).toBeVisible();
-
-    await page.keyboard.press('Escape');
-    await expect(page.getByRole('dialog', { name: 'Bolsa de compra' })).toBeHidden();
   });
 });

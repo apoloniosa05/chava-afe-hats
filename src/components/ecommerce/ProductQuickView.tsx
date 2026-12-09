@@ -25,7 +25,10 @@ export function ProductQuickView({ product, onClose }: ProductQuickViewProps) {
 
   useEffect(() => {
     const defaultVariant =
-      product?.variants.find((v) => v.isPrimary) ?? product?.variants[0];
+      product?.variants.find((v) => v.isPrimary && (v.stock ?? 1) > 0) ??
+      product?.variants.find((v) => (v.stock ?? 1) > 0) ??
+      product?.variants.find((v) => v.isPrimary) ??
+      product?.variants[0];
     setSelectedVariantId(defaultVariant?.id);
     const defaultImgIdx = defaultVariant?.imageUrl
       ? Math.max(
@@ -40,6 +43,21 @@ export function ProductQuickView({ product, onClose }: ProductQuickViewProps) {
 
   const selectedVariant = product?.variants.find((v) => v.id === selectedVariantId);
   const activeStock = selectedVariant?.stock ?? product?.stock ?? null;
+  const isOutOfStock =
+    product?.status === 'out_of_stock' ||
+    product?.available === false ||
+    (typeof activeStock === 'number' && activeStock <= 0);
+  const threshold = product?.lowStockThreshold ?? 3;
+  const isLowStock =
+    !isOutOfStock && typeof activeStock === 'number' && activeStock > 0 && activeStock <= threshold;
+
+  const basePrice = selectedVariant?.priceOverride ?? product?.price ?? null;
+  const hasSale =
+    typeof product?.salePrice === 'number' &&
+    typeof basePrice === 'number' &&
+    product.salePrice > 0 &&
+    product.salePrice < basePrice;
+
   const activeImage = product
     ? product.images[selectedImageIdx] ??
       (selectedVariant?.imageUrl
@@ -53,7 +71,7 @@ export function ProductQuickView({ product, onClose }: ProductQuickViewProps) {
     : null;
 
   const handleAddToCart = () => {
-    if (!product) return;
+    if (!product || isOutOfStock) return;
 
     const result = addItem(product, quantity, selectedVariant?.id);
     if (!result.ok) {
@@ -116,7 +134,7 @@ export function ProductQuickView({ product, onClose }: ProductQuickViewProps) {
                   const isSelected = idx === selectedImageIdx;
                   return (
                     <button
-                      key={img.src}
+                      key={`${img.src}-${idx}`}
                       type="button"
                       onClick={() => {
                         setSelectedImageIdx(idx);
@@ -165,9 +183,22 @@ export function ProductQuickView({ product, onClose }: ProductQuickViewProps) {
                 {product.name}
               </h2>
 
-              <p className="mt-4 font-heading text-lg font-medium tracking-[0.06em] text-[var(--color-text-primary)]">
-                {formatPrice(product.price, product.currency)}
-              </p>
+              <div className="mt-4 flex items-baseline gap-3">
+                {hasSale ? (
+                  <>
+                    <p className="font-heading text-lg font-semibold tracking-[0.06em] text-[var(--color-primary-hover)]">
+                      {formatPrice(product.salePrice ?? null, product.currency)}
+                    </p>
+                    <p className="font-body text-sm text-[var(--color-text-secondary)] line-through">
+                      {formatPrice(basePrice, product.currency)}
+                    </p>
+                  </>
+                ) : (
+                  <p className="font-heading text-lg font-medium tracking-[0.06em] text-[var(--color-text-primary)]">
+                    {formatPrice(basePrice, product.currency)}
+                  </p>
+                )}
+              </div>
 
               <div className="my-5 h-px w-full bg-[var(--color-border)]" />
 
@@ -180,26 +211,35 @@ export function ProductQuickView({ product, onClose }: ProductQuickViewProps) {
               {product.variants.length > 0 && (
                 <div className="mt-5">
                   <p className="font-heading text-xs font-medium tracking-[0.16em] text-[var(--color-metallic)]">
-                    COLOR: <span className="text-[var(--color-text-primary)]">{selectedVariant?.colorName}</span>
+                    COLOR:{' '}
+                    <span className="text-[var(--color-text-primary)]">
+                      {selectedVariant?.colorName}
+                    </span>
                   </p>
                   <div className="mt-2.5 flex flex-wrap gap-2">
                     {product.variants.map((variant) => {
                       const isSelected = variant.id === selectedVariant?.id;
+                      const variantSoldOut =
+                        typeof variant.stock === 'number' && variant.stock <= 0;
                       return (
                         <button
                           key={variant.id}
                           type="button"
                           onClick={() => {
                             setSelectedVariantId(variant.id);
+                            setQuantity(1);
                             setJustAdded(false);
-                            const imgIdx = product.images.findIndex((i) => i.src === variant.imageUrl);
+                            const imgIdx = product.images.findIndex(
+                              (i) => i.src === variant.imageUrl
+                            );
                             if (imgIdx !== -1) setSelectedImageIdx(imgIdx);
                           }}
                           className={cn(
                             'rounded-[2px] border px-3 py-1.5 font-heading text-xs tracking-[0.1em] transition-colors cursor-pointer',
                             isSelected
                               ? 'border-[var(--color-primary)] bg-[var(--color-primary)]/15 text-[var(--color-text-primary)]'
-                              : 'border-[var(--color-border)] text-[var(--color-text-secondary)] hover:border-[var(--color-metallic)]'
+                              : 'border-[var(--color-border)] text-[var(--color-text-secondary)] hover:border-[var(--color-metallic)]',
+                            variantSoldOut && 'opacity-50 line-through'
                           )}
                         >
                           {variant.colorName}
@@ -211,8 +251,21 @@ export function ProductQuickView({ product, onClose }: ProductQuickViewProps) {
               )}
 
               {typeof activeStock === 'number' && (
-                <p className="mt-4 font-heading text-xs tracking-[0.14em] text-[var(--color-metallic)]">
-                  {activeStock > 0 ? `DISPONIBLE (${activeStock})` : 'AGOTADO'}
+                <p
+                  className={cn(
+                    'mt-4 font-heading text-xs tracking-[0.14em]',
+                    isOutOfStock
+                      ? 'text-[var(--color-text-secondary)]'
+                      : isLowStock
+                        ? 'text-[var(--color-primary-hover)]'
+                        : 'text-[var(--color-metallic)]'
+                  )}
+                >
+                  {isOutOfStock
+                    ? 'AGOTADO · SOLD OUT'
+                    : isLowStock
+                      ? `LOW STOCK · ONLY ${activeStock} LEFT`
+                      : `DISPONIBLE (${activeStock})`}
                 </p>
               )}
 
@@ -235,7 +288,7 @@ export function ProductQuickView({ product, onClose }: ProductQuickViewProps) {
                 </span>
                 <QuantitySelector
                   quantity={quantity}
-                  max={activeStock}
+                  max={isOutOfStock ? 1 : activeStock}
                   onChange={(next) => {
                     setQuantity(next);
                     setJustAdded(false);
@@ -249,10 +302,13 @@ export function ProductQuickView({ product, onClose }: ProductQuickViewProps) {
                 type="button"
                 variant="primary"
                 size="lg"
+                disabled={isOutOfStock}
                 onClick={handleAddToCart}
-                className="w-full"
+                className="w-full disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {justAdded ? (
+                {isOutOfStock ? (
+                  <span>AGOTADO</span>
+                ) : justAdded ? (
                   <>
                     <Check className="h-4 w-4" strokeWidth={2} />
                     <span>AGREGADO A LA BOLSA</span>

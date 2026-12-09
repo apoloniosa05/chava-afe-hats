@@ -142,11 +142,16 @@ export function CartDrawer({ onExploreProducts }: CartDrawerProps) {
                     <AnimatePresence initial={false}>
                       {items.map((item) => {
                         const catalogProduct = getCachedProductById(item.productId);
+                        const variant = item.variantId
+                          ? catalogProduct?.variants.find((v) => v.id === item.variantId)
+                          : undefined;
+                        const maxStock = variant?.stock ?? catalogProduct?.stock ?? null;
+
                         return (
                           <CartItem
                             key={getCartItemKey(item.productId, item.variantId)}
                             item={item}
-                            maxStock={catalogProduct?.stock ?? null}
+                            maxStock={maxStock}
                             onUpdateQuantity={(qty) => {
                               updateQuantity(item.productId, qty, item.variantId);
                               showToast({
