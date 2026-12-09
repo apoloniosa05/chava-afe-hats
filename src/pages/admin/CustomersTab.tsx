@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { adminFetch } from '@/services/admin';
 import { formatCents } from '@/lib/formatCurrency';
+import { useLanguage } from '@/context/LanguageContext';
+import { ADMIN_TRANSLATIONS } from '@/i18n/adminTranslations';
 
 interface AdminCustomer {
   id: string;
@@ -20,6 +22,9 @@ interface AdminCustomer {
 }
 
 export function CustomersTab() {
+  const { language } = useLanguage();
+  const at = ADMIN_TRANSLATIONS[language];
+  const locale = language === 'es' ? 'es-MX' : 'en-US';
   const [customers, setCustomers] = useState<AdminCustomer[]>([]);
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -43,9 +48,9 @@ export function CustomersTab() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="font-display text-3xl text-[var(--color-text-primary)]">CUSTOMERS.</h2>
+        <h2 className="font-display text-3xl text-[var(--color-text-primary)]">{at.customers.heading}</h2>
         <p className="text-xs text-[var(--color-text-secondary)]">
-          Buyer profiles, saved U.S. shipping addresses, order count, and lifetime spend.
+          {at.customers.subtitle}
         </p>
       </div>
 
@@ -53,14 +58,14 @@ export function CustomersTab() {
         type="search"
         value={search}
         onChange={(e) => setSearch(e.target.value)}
-        placeholder="Search by name or email..."
+        placeholder={at.customers.searchPlaceholder}
         className="h-10 w-full max-w-md rounded-[2px] border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 text-sm"
       />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="space-y-2.5 lg:col-span-7">
           {customers.length === 0 ? (
-            <p className="text-sm text-[var(--color-text-secondary)]">No customers recorded yet.</p>
+            <p className="text-sm text-[var(--color-text-secondary)]">{at.customers.empty}</p>
           ) : (
             customers.map((c) => (
               <button
@@ -80,7 +85,7 @@ export function CustomersTab() {
                   <span className="font-semibold text-sm">{formatCents(c.total_spent_cents)}</span>
                 </div>
                 <p className="mt-1 text-xs text-[var(--color-text-secondary)]">
-                  {c.email} · {c.phone || 'No phone'} · {c.total_orders} order(s)
+                  {c.email} · {c.phone || at.customers.noPhone} · {at.customers.orderCount(c.total_orders)}
                 </p>
               </button>
             ))
@@ -90,33 +95,36 @@ export function CustomersTab() {
         <div className="rounded-[2px] border border-[var(--color-border)] bg-[var(--color-surface)] p-5 lg:col-span-5">
           {!selectedId ? (
             <p className="text-xs text-[var(--color-text-secondary)]">
-              Select a customer to view order history and addresses.
+              {at.customers.selectPrompt}
             </p>
           ) : (
             <div className="space-y-4">
               <h3 className="font-heading text-xs font-semibold tracking-[0.16em] text-[var(--color-metallic)]">
-                PURCHASE HISTORY
+                {at.customers.purchaseHistory}
               </h3>
               {customerOrders.length === 0 ? (
-                <p className="text-xs text-[var(--color-text-secondary)]">No orders found.</p>
+                <p className="text-xs text-[var(--color-text-secondary)]">{at.customers.noOrdersFound}</p>
               ) : (
                 <ul className="divide-y divide-[var(--color-border)] text-xs">
-                  {customerOrders.map((o) => (
-                    <li key={String(o.id)} className="flex justify-between py-2.5">
-                      <div>
-                        <p className="font-semibold text-[var(--color-text-primary)]">
-                          {String(o.order_number)}
-                        </p>
-                        <p className="text-[var(--color-text-secondary)]">
-                          {new Date(String(o.created_at)).toLocaleDateString('en-US')} ·{' '}
-                          {String(o.order_status).toUpperCase()}
-                        </p>
-                      </div>
-                      <span className="font-semibold">
-                        {formatCents(Number(o.total_cents ?? 0))}
-                      </span>
-                    </li>
-                  ))}
+                  {customerOrders.map((o) => {
+                    const statusKey = String(o.order_status);
+                    const statusLabel = at.common.statusLabels[statusKey] ?? statusKey.toUpperCase();
+                    return (
+                      <li key={String(o.id)} className="flex justify-between py-2.5">
+                        <div>
+                          <p className="font-semibold text-[var(--color-text-primary)]">
+                            {String(o.order_number)}
+                          </p>
+                          <p className="text-[var(--color-text-secondary)]">
+                            {new Date(String(o.created_at)).toLocaleDateString(locale)} · {statusLabel}
+                          </p>
+                        </div>
+                        <span className="font-semibold">
+                          {formatCents(Number(o.total_cents ?? 0))}
+                        </span>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </div>

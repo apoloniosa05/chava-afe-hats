@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Trash2 } from 'lucide-react';
 import { adminFetch } from '@/services/admin';
 import { useToast } from '@/context/ToastContext';
+import { useLanguage } from '@/context/LanguageContext';
+import { ADMIN_TRANSLATIONS } from '@/i18n/adminTranslations';
 import { formatCents } from '@/lib/formatCurrency';
 import { Button } from '@/components/ui/Button';
 
@@ -24,6 +26,8 @@ interface AdminShippingRule {
 
 export function ShippingTab() {
   const { showToast } = useToast();
+  const { language } = useLanguage();
+  const at = ADMIN_TRANSLATIONS[language];
   const [rules, setRules] = useState<AdminShippingRule[]>([]);
   const [zones, setZones] = useState({
     contiguous_us: true,
@@ -46,6 +50,18 @@ export function ShippingTab() {
     estimatedDeliveryText: '3–7 business days after dispatch',
     priority: '10',
   });
+
+  useEffect(() => {
+    setForm((prev) => {
+      if (
+        prev.estimatedDeliveryText === ADMIN_TRANSLATIONS.en.shipping.defaultEtaText ||
+        prev.estimatedDeliveryText === ADMIN_TRANSLATIONS.es.shipping.defaultEtaText
+      ) {
+        return { ...prev, estimatedDeliveryText: at.shipping.defaultEtaText };
+      }
+      return prev;
+    });
+  }, [at.shipping.defaultEtaText]);
 
   const loadShipping = useCallback(async () => {
     const res = await adminFetch<{
@@ -74,7 +90,7 @@ export function ShippingTab() {
       method: 'PATCH',
       body: JSON.stringify({ enabled_zones: next }),
     });
-    showToast({ type: 'success', title: 'COVERAGE ZONES UPDATED' });
+    showToast({ type: 'success', title: at.shipping.toasts.zonesUpdated });
   };
 
   const handleCreateRule = async (e: FormEvent) => {
@@ -104,7 +120,7 @@ export function ShippingTab() {
         active: true,
       }),
     });
-    showToast({ type: 'success', title: 'SHIPPING RULE SAVED' });
+    showToast({ type: 'success', title: at.shipping.toasts.ruleSaved });
     setForm((prev) => ({ ...prev, name: '', statesText: '' }));
     await loadShipping();
   };
@@ -120,25 +136,25 @@ export function ShippingTab() {
     <div className="space-y-6">
       <div>
         <h2 className="font-display text-3xl text-[var(--color-text-primary)]">
-          MANUAL U.S. SHIPPING.
+          {at.shipping.heading}
         </h2>
         <p className="text-xs text-[var(--color-text-secondary)]">
-          Configure U.S. zones and shipping fees manually. No carrier APIs or auto-labels are enabled.
+          {at.shipping.subtitle}
         </p>
       </div>
 
       {/* Zones Toggle */}
       <div className="rounded-[2px] border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
         <h3 className="mb-3 font-heading text-xs font-semibold tracking-[0.16em] text-[var(--color-metallic)]">
-          ENABLED U.S. DESTINATIONS
+          {at.shipping.enabledDestinations}
         </h3>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
           {(
             [
-              ['contiguous_us', 'Contiguous U.S. (48 + DC)'],
-              ['alaska', 'Alaska (AK)'],
-              ['hawaii', 'Hawaii (HI)'],
-              ['us_territories', 'U.S. Territories (PR, GU, VI...)'],
+              ['contiguous_us', at.shipping.zoneCheckboxes.contiguous_us],
+              ['alaska', at.shipping.zoneCheckboxes.alaska],
+              ['hawaii', at.shipping.zoneCheckboxes.hawaii],
+              ['us_territories', at.shipping.zoneCheckboxes.us_territories],
             ] as const
           ).map(([key, label]) => (
             <label
@@ -163,13 +179,13 @@ export function ShippingTab() {
         className="space-y-4 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-surface)] p-5"
       >
         <h3 className="font-heading text-xs font-semibold tracking-[0.16em] text-[var(--color-metallic)]">
-          ADD MANUAL SHIPPING RULE
+          {at.shipping.addRuleTitle}
         </h3>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <input
             type="text"
             required
-            placeholder="Rule Name (e.g. Standard Ground)"
+            placeholder={at.shipping.ruleNamePlaceholder}
             value={form.name}
             onChange={(e) => setForm({ ...form, name: e.target.value })}
             className="h-10 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] px-3 text-sm"
@@ -181,11 +197,11 @@ export function ShippingTab() {
             }
             className="h-10 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] px-3 text-sm"
           >
-            <option value="flat_rate">Flat Rate</option>
-            <option value="free">Free Shipping</option>
-            <option value="free_over_subtotal">Free Over Subtotal</option>
-            <option value="per_item">Base + Per Cap Rate</option>
-            <option value="tiered_quantity">Quantity Tier Rate</option>
+            <option value="flat_rate">{at.shipping.ruleTypes.flat_rate}</option>
+            <option value="free">{at.shipping.ruleTypes.free}</option>
+            <option value="free_over_subtotal">{at.shipping.ruleTypes.free_over_subtotal}</option>
+            <option value="per_item">{at.shipping.ruleTypes.per_item}</option>
+            <option value="tiered_quantity">{at.shipping.ruleTypes.tiered_quantity}</option>
           </select>
           <select
             value={form.zoneType}
@@ -194,16 +210,16 @@ export function ShippingTab() {
             }
             className="h-10 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] px-3 text-sm"
           >
-            <option value="contiguous_us">Contiguous U.S.</option>
-            <option value="alaska">Alaska</option>
-            <option value="hawaii">Hawaii</option>
-            <option value="us_territories">U.S. Territories</option>
-            <option value="custom_states">Specific States (CSV)</option>
+            <option value="contiguous_us">{at.shipping.zoneTypes.contiguous_us}</option>
+            <option value="alaska">{at.shipping.zoneTypes.alaska}</option>
+            <option value="hawaii">{at.shipping.zoneTypes.hawaii}</option>
+            <option value="us_territories">{at.shipping.zoneTypes.us_territories}</option>
+            <option value="custom_states">{at.shipping.zoneTypes.custom_states}</option>
           </select>
           <input
             type="number"
             step="0.01"
-            placeholder="Base Rate USD"
+            placeholder={at.shipping.baseRatePlaceholder}
             value={form.baseRateDollars}
             onChange={(e) => setForm({ ...form, baseRateDollars: e.target.value })}
             className="h-10 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] px-3 text-sm"
@@ -211,7 +227,7 @@ export function ShippingTab() {
           <input
             type="number"
             step="0.01"
-            placeholder="Per-Item Rate USD"
+            placeholder={at.shipping.perItemRatePlaceholder}
             value={form.perItemRateDollars}
             onChange={(e) => setForm({ ...form, perItemRateDollars: e.target.value })}
             className="h-10 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] px-3 text-sm"
@@ -219,42 +235,42 @@ export function ShippingTab() {
           <input
             type="number"
             step="0.01"
-            placeholder="Free Shipping Threshold USD"
+            placeholder={at.shipping.freeThresholdPlaceholder}
             value={form.freeThresholdDollars}
             onChange={(e) => setForm({ ...form, freeThresholdDollars: e.target.value })}
             className="h-10 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] px-3 text-sm"
           />
           <input
             type="number"
-            placeholder="Prep Days (e.g. 2)"
+            placeholder={at.shipping.prepDaysPlaceholder}
             value={form.estimatedPrepDays}
             onChange={(e) => setForm({ ...form, estimatedPrepDays: e.target.value })}
             className="h-10 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] px-3 text-sm"
           />
           <input
             type="text"
-            placeholder="Delivery ETA text"
+            placeholder={at.shipping.etaPlaceholder}
             value={form.estimatedDeliveryText}
             onChange={(e) => setForm({ ...form, estimatedDeliveryText: e.target.value })}
             className="h-10 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] px-3 text-sm"
           />
           <input
             type="text"
-            placeholder="States CSV (optional e.g. CA,KS,TX)"
+            placeholder={at.shipping.statesPlaceholder}
             value={form.statesText}
             onChange={(e) => setForm({ ...form, statesText: e.target.value })}
             className="h-10 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] px-3 text-sm"
           />
         </div>
         <Button type="submit" variant="primary" size="sm">
-          SAVE SHIPPING RULE
+          {at.shipping.saveRuleButton}
         </Button>
       </form>
 
       <div className="space-y-2.5">
         {rules.length === 0 ? (
           <p className="text-xs text-[var(--color-text-secondary)]">
-            No shipping rules configured yet. Checkout stays blocked until you add at least one rule.
+            {at.shipping.noRulesWarning}
           </p>
         ) : (
           rules.map((r) => (
@@ -266,19 +282,20 @@ export function ShippingTab() {
                 <p className="font-semibold">
                   {r.name} ·{' '}
                   <span className="text-[var(--color-primary-hover)]">
-                    {r.rule_type === 'free' ? 'FREE' : formatCents(r.base_rate_cents)}
+                    {r.rule_type === 'free' ? at.shipping.free : formatCents(r.base_rate_cents)}
                   </span>
                 </p>
                 <p className="text-xs text-[var(--color-text-secondary)]">
-                  Zone: {r.zone_type}
-                  {r.states.length > 0 ? ` (${r.states.join(', ')})` : ''} · Prep:{' '}
-                  {r.estimated_prep_days}d · {r.estimated_delivery_text}
+                  {at.shipping.zonePrefix}: {at.common.zoneLabels[r.zone_type] ?? r.zone_type}
+                  {r.states.length > 0 ? ` (${r.states.join(', ')})` : ''} · {at.shipping.prepPrefix}:{' '}
+                  {r.estimated_prep_days}
+                  {at.shipping.daysShort} · {r.estimated_delivery_text}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => handleDelete(r.id)}
-                aria-label={`Delete ${r.name}`}
+                aria-label={at.shipping.deleteAria(r.name)}
                 className="rounded-[2px] border border-[var(--color-border)] p-1.5 text-[var(--color-text-secondary)] hover:text-red-400 cursor-pointer"
               >
                 <Trash2 className="h-4 w-4" />

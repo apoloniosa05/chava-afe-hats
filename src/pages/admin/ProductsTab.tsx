@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Archive, Edit2, Plus, RefreshCw, Upload } from 'lucide-react';
 import { adminFetch } from '@/services/admin';
 import { useToast } from '@/context/ToastContext';
+import { useLanguage } from '@/context/LanguageContext';
+import { ADMIN_TRANSLATIONS } from '@/i18n/adminTranslations';
 import { formatCents } from '@/lib/formatCurrency';
 import { Button } from '@/components/ui/Button';
 
@@ -42,6 +44,8 @@ interface AdminProduct {
 
 export function ProductsTab() {
   const { showToast } = useToast();
+  const { language } = useLanguage();
+  const at = ADMIN_TRANSLATIONS[language];
   const [products, setProducts] = useState<AdminProduct[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
@@ -88,13 +92,13 @@ export function ProductsTab() {
     } catch (err) {
       showToast({
         type: 'warning',
-        title: 'LOAD FAILED',
-        description: err instanceof Error ? err.message : 'Unable to load products.',
+        title: at.products.toasts.loadFailed,
+        description: err instanceof Error ? err.message : at.products.toasts.loadFailedDesc,
       });
     } finally {
       setLoading(false);
     }
-  }, [showToast]);
+  }, [showToast, at.products.toasts.loadFailed, at.products.toasts.loadFailedDesc]);
 
   useEffect(() => {
     loadProducts();
@@ -175,12 +179,16 @@ export function ProductsTab() {
       if (!putRes.ok) throw new Error('Failed to upload image to Supabase Storage');
 
       setForm((prev) => ({ ...prev, imageUrl: uploadMeta.publicUrl }));
-      showToast({ type: 'success', title: 'IMAGE UPLOADED', description: 'Stored in Supabase.' });
+      showToast({
+        type: 'success',
+        title: at.products.toasts.imageUploaded,
+        description: at.products.toasts.imageUploadedDesc,
+      });
     } catch (err) {
       showToast({
         type: 'warning',
-        title: 'UPLOAD FAILED',
-        description: err instanceof Error ? err.message : 'Unable to upload image.',
+        title: at.products.toasts.uploadFailed,
+        description: err instanceof Error ? err.message : at.products.toasts.uploadFailedDesc,
       });
     }
   };
@@ -223,7 +231,7 @@ export function ProductsTab() {
               : {}),
           }),
         });
-        showToast({ type: 'success', title: 'PRODUCT UPDATED' });
+        showToast({ type: 'success', title: at.products.toasts.productUpdated });
       } else {
         await adminFetch('/api/admin/products', {
           method: 'POST',
@@ -249,7 +257,7 @@ export function ProductsTab() {
               : [],
           }),
         });
-        showToast({ type: 'success', title: 'PRODUCT CREATED' });
+        showToast({ type: 'success', title: at.products.toasts.productCreated });
       }
       setEditing(null);
       setCreating(false);
@@ -257,8 +265,8 @@ export function ProductsTab() {
     } catch (err) {
       showToast({
         type: 'warning',
-        title: 'SAVE FAILED',
-        description: err instanceof Error ? err.message : 'Unable to save product.',
+        title: at.products.toasts.saveFailed,
+        description: err instanceof Error ? err.message : at.products.toasts.saveFailedDesc,
       });
     }
   };
@@ -277,21 +285,21 @@ export function ProductsTab() {
           note: stockNote,
         }),
       });
-      showToast({ type: 'success', title: 'INVENTORY UPDATED' });
+      showToast({ type: 'success', title: at.products.toasts.inventoryUpdated });
       setStockTarget(null);
       await loadProducts();
     } catch (err) {
       showToast({
         type: 'warning',
-        title: 'STOCK UPDATE FAILED',
-        description: err instanceof Error ? err.message : 'Unable to adjust stock.',
+        title: at.products.toasts.stockFailed,
+        description: err instanceof Error ? err.message : at.products.toasts.stockFailedDesc,
       });
     }
   };
 
   const handleArchive = async (id: string) => {
     await adminFetch(`/api/admin/products?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
-    showToast({ type: 'info', title: 'PRODUCT ARCHIVED' });
+    showToast({ type: 'info', title: at.products.toasts.productArchived });
     await loadProducts();
   };
 
@@ -310,10 +318,10 @@ export function ProductsTab() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="font-display text-3xl text-[var(--color-text-primary)]">
-            CATALOG &amp; INVENTORY.
+            {at.products.heading}
           </h2>
           <p className="text-xs text-[var(--color-text-secondary)]">
-            Manage caps, prices, promo pricing, color variants, photos, and atomic inventory.
+            {at.products.subtitle}
           </p>
         </div>
 
@@ -324,11 +332,11 @@ export function ProductsTab() {
             className="inline-flex h-10 items-center gap-1.5 rounded-[2px] border border-[var(--color-border)] px-3 font-heading text-xs tracking-[0.14em] text-[var(--color-metallic)] hover:text-white cursor-pointer"
           >
             <RefreshCw className="h-3.5 w-3.5" />
-            <span>REFRESH</span>
+            <span>{at.products.refresh}</span>
           </button>
           <Button type="button" variant="primary" size="sm" onClick={openCreate}>
             <Plus className="h-4 w-4" />
-            <span>ADD CAP</span>
+            <span>{at.products.addCap}</span>
           </Button>
         </div>
       </div>
@@ -337,7 +345,7 @@ export function ProductsTab() {
         type="search"
         value={search}
         onChange={(e) => setSearch(e.target.value)}
-        placeholder="Filter by name, SKU, or brand..."
+        placeholder={at.products.filterPlaceholder}
         className="h-10 w-full max-w-md rounded-[2px] border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 text-sm"
       />
 
@@ -347,14 +355,14 @@ export function ProductsTab() {
           className="space-y-4 rounded-[2px] border border-[var(--color-primary)] bg-[var(--color-surface)] p-6"
         >
           <h3 className="font-heading text-sm font-semibold tracking-[0.16em]">
-            {editing ? `EDIT ${editing.name}` : 'NEW CAP PRODUCT'}
+            {editing ? `${at.products.editPrefix} ${editing.name}` : at.products.newCapTitle}
           </h3>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <input
               type="text"
               required
-              placeholder="Name *"
+              placeholder={at.products.namePlaceholder}
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
               className="h-10 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] px-3 text-sm"
@@ -363,7 +371,7 @@ export function ProductsTab() {
               type="text"
               required
               disabled={Boolean(editing)}
-              placeholder="Slug (e.g. chalino-calavera) *"
+              placeholder={at.products.slugPlaceholder}
               value={form.slug}
               onChange={(e) => setForm({ ...form, slug: e.target.value })}
               className="h-10 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] px-3 text-sm disabled:opacity-50"
@@ -371,7 +379,7 @@ export function ProductsTab() {
             <input
               type="text"
               required
-              placeholder="SKU *"
+              placeholder={at.products.skuPlaceholder}
               value={form.sku}
               onChange={(e) => setForm({ ...form, sku: e.target.value })}
               className="h-10 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] px-3 text-sm"
@@ -388,19 +396,19 @@ export function ProductsTab() {
             >
               <option value="chava">CHAVA HATS</option>
               <option value="afe">AFE HATS</option>
-              <option value="collaboration">Colaboración</option>
+              <option value="collaboration">{at.products.brandCollaboration}</option>
             </select>
             <input
               type="text"
               required
-              placeholder="Collection label"
+              placeholder={at.products.collectionPlaceholder}
               value={form.collection}
               onChange={(e) => setForm({ ...form, collection: e.target.value })}
               className="h-10 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] px-3 text-sm"
             />
             <input
               type="text"
-              placeholder="Category (e.g. Caps)"
+              placeholder={at.products.categoryPlaceholder}
               value={form.category}
               onChange={(e) => setForm({ ...form, category: e.target.value })}
               className="h-10 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] px-3 text-sm"
@@ -409,7 +417,7 @@ export function ProductsTab() {
               type="number"
               step="0.01"
               required
-              placeholder="Price USD *"
+              placeholder={at.products.pricePlaceholder}
               value={form.priceDollars}
               onChange={(e) => setForm({ ...form, priceDollars: e.target.value })}
               className="h-10 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] px-3 text-sm"
@@ -417,7 +425,7 @@ export function ProductsTab() {
             <input
               type="number"
               step="0.01"
-              placeholder="Promo / Sale Price USD"
+              placeholder={at.products.salePricePlaceholder}
               value={form.salePriceDollars}
               onChange={(e) => setForm({ ...form, salePriceDollars: e.target.value })}
               className="h-10 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] px-3 text-sm"
@@ -425,7 +433,7 @@ export function ProductsTab() {
             <input
               type="number"
               step="0.01"
-              placeholder="Unit Cost USD (for profit calc)"
+              placeholder={at.products.costPlaceholder}
               value={form.costDollars}
               onChange={(e) => setForm({ ...form, costDollars: e.target.value })}
               className="h-10 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] px-3 text-sm"
@@ -435,14 +443,14 @@ export function ProductsTab() {
               onChange={(e) => setForm({ ...form, status: e.target.value as AdminProduct['status'] })}
               className="h-10 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] px-3 text-sm"
             >
-              <option value="active">Active</option>
-              <option value="out_of_stock">Out of Stock</option>
-              <option value="hidden">Hidden</option>
-              <option value="archived">Archived</option>
+              <option value="active">{at.products.statusOptions.active}</option>
+              <option value="out_of_stock">{at.products.statusOptions.out_of_stock}</option>
+              <option value="hidden">{at.products.statusOptions.hidden}</option>
+              <option value="archived">{at.products.statusOptions.archived}</option>
             </select>
             <input
               type="number"
-              placeholder="Low Stock Threshold"
+              placeholder={at.products.lowStockPlaceholder}
               value={form.lowStockThreshold}
               onChange={(e) => setForm({ ...form, lowStockThreshold: e.target.value })}
               className="h-10 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] px-3 text-sm"
@@ -450,7 +458,7 @@ export function ProductsTab() {
             {creating && (
               <input
                 type="number"
-                placeholder="Initial Stock"
+                placeholder={at.products.initialStockPlaceholder}
                 value={form.initialStock}
                 onChange={(e) => setForm({ ...form, initialStock: e.target.value })}
                 className="h-10 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] px-3 text-sm"
@@ -460,7 +468,7 @@ export function ProductsTab() {
 
           <textarea
             rows={2}
-            placeholder="Description"
+            placeholder={at.products.descriptionPlaceholder}
             value={form.description}
             onChange={(e) => setForm({ ...form, description: e.target.value })}
             className="w-full rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] p-3 text-sm"
@@ -469,14 +477,14 @@ export function ProductsTab() {
           <div className="flex flex-wrap items-center gap-4">
             <input
               type="text"
-              placeholder="Primary Image URL or upload below"
+              placeholder={at.products.imageUrlPlaceholder}
               value={form.imageUrl}
               onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
               className="h-10 flex-1 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] px-3 text-sm"
             />
             <label className="inline-flex h-10 items-center gap-2 rounded-[2px] border border-[var(--color-border)] px-3 font-heading text-xs tracking-[0.14em] text-[var(--color-metallic)] hover:border-white cursor-pointer">
               <Upload className="h-4 w-4" />
-              <span>UPLOAD PHOTO</span>
+              <span>{at.products.uploadPhoto}</span>
               <input
                 type="file"
                 accept="image/webp,image/jpeg,image/png,image/avif"
@@ -494,13 +502,13 @@ export function ProductsTab() {
                 onChange={(e) => setForm({ ...form, featured: e.target.checked })}
                 className="accent-[var(--color-primary)]"
               />
-              <span>Featured</span>
+              <span>{at.products.featured}</span>
             </label>
           </div>
 
           <div className="flex gap-2">
             <Button type="submit" variant="primary" size="sm">
-              SAVE PRODUCT
+              {at.products.saveProduct}
             </Button>
             <Button
               type="button"
@@ -511,7 +519,7 @@ export function ProductsTab() {
                 setCreating(false);
               }}
             >
-              CANCEL
+              {at.common.cancel}
             </Button>
           </div>
         </form>
@@ -523,7 +531,7 @@ export function ProductsTab() {
           className="space-y-3 rounded-[2px] border border-[var(--color-primary)] bg-[var(--color-surface)] p-5"
         >
           <p className="font-heading text-xs font-semibold tracking-[0.16em]">
-            ADJUST STOCK: {stockTarget.label} (CURRENT: {stockTarget.current})
+            {at.products.adjustStockTitle(stockTarget.label, stockTarget.current)}
           </p>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <input
@@ -539,13 +547,13 @@ export function ProductsTab() {
               onChange={(e) => setStockReason(e.target.value)}
               className="h-10 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] px-3 text-sm"
             >
-              <option value="restock">Restock</option>
-              <option value="manual_adjustment">Manual Count Adjustment</option>
-              <option value="damaged">Damaged / Write-off</option>
+              <option value="restock">{at.products.reasons.restock}</option>
+              <option value="manual_adjustment">{at.products.reasons.manual_adjustment}</option>
+              <option value="damaged">{at.products.reasons.damaged}</option>
             </select>
             <input
               type="text"
-              placeholder="Audit note (optional)"
+              placeholder={at.products.auditNotePlaceholder}
               value={stockNote}
               onChange={(e) => setStockNote(e.target.value)}
               className="h-10 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] px-3 text-sm"
@@ -553,17 +561,17 @@ export function ProductsTab() {
           </div>
           <div className="flex gap-2">
             <Button type="submit" variant="primary" size="sm">
-              APPLY STOCK
+              {at.products.applyStock}
             </Button>
             <Button type="button" variant="secondary" size="sm" onClick={() => setStockTarget(null)}>
-              CANCEL
+              {at.common.cancel}
             </Button>
           </div>
         </form>
       )}
 
       {loading ? (
-        <p className="text-sm text-[var(--color-text-secondary)]">Loading products...</p>
+        <p className="text-sm text-[var(--color-text-secondary)]">{at.products.loading}</p>
       ) : (
         <div className="space-y-3">
           {filtered.map((p) => (
@@ -584,13 +592,13 @@ export function ProductsTab() {
                     <div className="flex items-center gap-2">
                       <span className="font-display text-2xl">{p.name}</span>
                       <span className="rounded-[2px] border border-[var(--color-border)] px-2 py-0.5 font-heading text-[10px] tracking-[0.14em] text-[var(--color-metallic)]">
-                        {p.status.toUpperCase()}
+                        {at.common.productStatusLabels[p.status] ?? p.status.toUpperCase()}
                       </span>
                     </div>
                     <p className="text-xs text-[var(--color-text-secondary)]">
                       SKU: {p.sku} · {p.collection} · {formatCents(p.price_cents)}
-                      {p.sale_price_cents ? ` (Promo: ${formatCents(p.sale_price_cents)})` : ''}
-                      {' · '}On hand: {p.quantity_on_hand} (Reserved: {p.quantity_reserved})
+                      {p.sale_price_cents ? ` (${at.products.promoLabel}: ${formatCents(p.sale_price_cents)})` : ''}
+                      {' · '}{at.products.onHand}: {p.quantity_on_hand} ({at.products.reserved}: {p.quantity_reserved})
                     </p>
                   </div>
                 </div>
@@ -610,7 +618,7 @@ export function ProductsTab() {
                       }}
                       className="rounded-[2px] border border-[var(--color-border)] px-3 py-1.5 font-heading text-xs tracking-[0.12em] text-[var(--color-metallic)] hover:border-white cursor-pointer"
                     >
-                      STOCK ({p.quantity_on_hand})
+                      {at.products.stockBtn} ({p.quantity_on_hand})
                     </button>
                   )}
                   <button
@@ -619,7 +627,7 @@ export function ProductsTab() {
                     className="inline-flex items-center gap-1.5 rounded-[2px] border border-[var(--color-border)] px-3 py-1.5 font-heading text-xs tracking-[0.12em] text-[var(--color-metallic)] hover:border-[var(--color-primary)] hover:text-white cursor-pointer"
                   >
                     <Edit2 className="h-3.5 w-3.5" />
-                    <span>EDIT</span>
+                    <span>{at.common.edit}</span>
                   </button>
                   {p.status !== 'archived' && (
                     <button
@@ -628,7 +636,7 @@ export function ProductsTab() {
                       className="inline-flex items-center gap-1.5 rounded-[2px] border border-[var(--color-border)] px-3 py-1.5 font-heading text-xs tracking-[0.12em] text-[var(--color-text-secondary)] hover:border-red-400 hover:text-red-300 cursor-pointer"
                     >
                       <Archive className="h-3.5 w-3.5" />
-                      <span>ARCHIVE</span>
+                      <span>{at.products.archiveBtn}</span>
                     </button>
                   )}
                 </div>
@@ -644,7 +652,7 @@ export function ProductsTab() {
                       <div>
                         <p className="font-medium text-[var(--color-text-primary)]">{v.color_name}</p>
                         <p className="text-[var(--color-text-secondary)]">
-                          {v.sku} · On hand: {v.quantity_on_hand} (Res: {v.quantity_reserved})
+                          {v.sku} · {at.products.onHand}: {v.quantity_on_hand} ({at.products.resShort}: {v.quantity_reserved})
                         </p>
                       </div>
                       <button
@@ -660,7 +668,7 @@ export function ProductsTab() {
                         }}
                         className="rounded-[2px] border border-[var(--color-border)] px-2 py-1 font-heading text-[10px] tracking-[0.12em] hover:border-[var(--color-primary)] cursor-pointer"
                       >
-                        ADJUST
+                        {at.products.adjustBtn}
                       </button>
                     </div>
                   ))}

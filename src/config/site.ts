@@ -1,5 +1,5 @@
 export interface NavItem {
-  labelKey: 'home' | 'collections' | 'chava' | 'afe' | 'about' | 'products' | 'account';
+  labelKey: 'home' | 'collections' | 'chava' | 'afe' | 'about' | 'products' | 'account' | 'admin';
   href: string;
   filterBrand?: 'all' | 'chava' | 'afe' | 'collaboration';
 }
@@ -35,6 +35,7 @@ export const SITE_CONFIG = {
     { labelKey: 'chava', href: '/#productos', filterBrand: 'chava' },
     { labelKey: 'afe', href: '/#productos', filterBrand: 'afe' },
     { labelKey: 'about', href: '/#historia' },
+    { labelKey: 'admin', href: '/admin' },
   ] satisfies NavItem[],
   footerNavigation: [
     { labelKey: 'home', href: '/#inicio' },

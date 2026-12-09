@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Copy, Download, Mail, Printer, RotateCcw, Truck } from 'lucide-react';
 import { adminFetch } from '@/services/admin';
 import { useToast } from '@/context/ToastContext';
+import { useLanguage } from '@/context/LanguageContext';
+import { ADMIN_TRANSLATIONS } from '@/i18n/adminTranslations';
 import { formatCents } from '@/lib/formatCurrency';
 import { Button } from '@/components/ui/Button';
 
@@ -44,6 +46,9 @@ interface AdminOrder {
 
 export function OrdersTab({ role }: { role: 'owner' | 'admin' | 'fulfillment' }) {
   const { showToast } = useToast();
+  const { language } = useLanguage();
+  const at = ADMIN_TRANSLATIONS[language];
+  const locale = language === 'es' ? 'es-MX' : 'en-US';
   const [orders, setOrders] = useState<AdminOrder[]>([]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -79,13 +84,13 @@ export function OrdersTab({ role }: { role: 'owner' | 'admin' | 'fulfillment' })
     } catch (err) {
       showToast({
         type: 'warning',
-        title: 'LOAD FAILED',
-        description: err instanceof Error ? err.message : 'Unable to load orders.',
+        title: at.orders.toasts.loadFailed,
+        description: err instanceof Error ? err.message : at.orders.toasts.loadFailedDesc,
       });
     } finally {
       setLoading(false);
     }
-  }, [search, statusFilter, paymentFilter, selected, showToast]);
+  }, [search, statusFilter, paymentFilter, selected, showToast, at.orders.toasts.loadFailed, at.orders.toasts.loadFailedDesc]);
 
   useEffect(() => {
     loadOrders();
@@ -107,7 +112,7 @@ export function OrdersTab({ role }: { role: 'owner' | 'admin' | 'fulfillment' })
     const a = order.shipping_address;
     const text = `${a.firstName ?? order.customer_first_name} ${a.lastName ?? order.customer_last_name}\n${a.streetAddress}${a.apartment ? `, ${a.apartment}` : ''}\n${a.city}, ${a.state} ${a.zipCode}\nUnited States\n${order.customer_phone}`;
     await navigator.clipboard.writeText(text);
-    showToast({ type: 'success', title: 'ADDRESS COPIED' });
+    showToast({ type: 'success', title: at.orders.toasts.addressCopied });
   };
 
   const handleStatusChange = async (orderId: string, orderStatus: string) => {
@@ -115,7 +120,7 @@ export function OrdersTab({ role }: { role: 'owner' | 'admin' | 'fulfillment' })
       method: 'PATCH',
       body: JSON.stringify({ orderId, orderStatus, sendStatusEmail: true }),
     });
-    showToast({ type: 'success', title: 'STATUS UPDATED' });
+    showToast({ type: 'success', title: at.orders.toasts.statusUpdated });
     await loadOrders();
   };
 
@@ -140,8 +145,8 @@ export function OrdersTab({ role }: { role: 'owner' | 'admin' | 'fulfillment' })
       });
       showToast({
         type: 'success',
-        title: 'TRACKING SAVED',
-        description: sendTrackingEmail ? 'Tracking email queued via Resend.' : undefined,
+        title: at.orders.toasts.trackingSaved,
+        description: sendTrackingEmail ? at.orders.toasts.trackingEmailQueued : undefined,
       });
       setCarrierName('');
       setTrackingNumber('');
@@ -150,8 +155,8 @@ export function OrdersTab({ role }: { role: 'owner' | 'admin' | 'fulfillment' })
     } catch (err) {
       showToast({
         type: 'warning',
-        title: 'SHIPMENT ERROR',
-        description: err instanceof Error ? err.message : 'Unable to save shipment.',
+        title: at.orders.toasts.shipmentError,
+        description: err instanceof Error ? err.message : at.orders.toasts.shipmentErrorDesc,
       });
     }
   };
@@ -172,14 +177,14 @@ export function OrdersTab({ role }: { role: 'owner' | 'admin' | 'fulfillment' })
           restockItems,
         }),
       });
-      showToast({ type: 'success', title: 'REFUND PROCESSED' });
+      showToast({ type: 'success', title: at.orders.toasts.refundProcessed });
       setRefundDollars('');
       await loadOrders();
     } catch (err) {
       showToast({
         type: 'warning',
-        title: 'REFUND FAILED',
-        description: err instanceof Error ? err.message : 'Stripe refund error.',
+        title: at.orders.toasts.refundFailed,
+        description: err instanceof Error ? err.message : at.orders.toasts.refundFailedDesc,
       });
     }
   };
@@ -189,16 +194,16 @@ export function OrdersTab({ role }: { role: 'owner' | 'admin' | 'fulfillment' })
       method: 'POST',
       body: JSON.stringify({ orderId, templateType: 'order_confirmed' }),
     });
-    showToast({ type: 'success', title: 'CONFIRMATION RESENT' });
+    showToast({ type: 'success', title: at.orders.toasts.confirmationResent });
   };
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4 print:hidden">
         <div>
-          <h2 className="font-display text-3xl text-[var(--color-text-primary)]">ORDERS.</h2>
+          <h2 className="font-display text-3xl text-[var(--color-text-primary)]">{at.orders.heading}</h2>
           <p className="text-xs text-[var(--color-text-secondary)]">
-            Search orders, verify shipping addresses, register manual tracking, and process refunds.
+            {at.orders.subtitle}
           </p>
         </div>
 
@@ -208,7 +213,7 @@ export function OrdersTab({ role }: { role: 'owner' | 'admin' | 'fulfillment' })
           className="inline-flex h-10 items-center gap-2 rounded-[2px] border border-[var(--color-border)] px-4 font-heading text-xs tracking-[0.14em] text-[var(--color-metallic)] hover:border-white cursor-pointer"
         >
           <Download className="h-4 w-4" />
-          <span>EXPORT CSV</span>
+          <span>{at.orders.exportCsv}</span>
         </button>
       </div>
 
@@ -219,7 +224,7 @@ export function OrdersTab({ role }: { role: 'owner' | 'admin' | 'fulfillment' })
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && loadOrders()}
-          placeholder="Order #, name, or email..."
+          placeholder={at.orders.searchPlaceholder}
           className="h-10 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm sm:col-span-2"
         />
         <select
@@ -227,27 +232,27 @@ export function OrdersTab({ role }: { role: 'owner' | 'admin' | 'fulfillment' })
           onChange={(e) => setStatusFilter(e.target.value)}
           className="h-10 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm"
         >
-          <option value="all">All Order Statuses</option>
-          <option value="confirmed">Confirmed</option>
-          <option value="processing">Processing</option>
-          <option value="ready_to_ship">Ready to Ship</option>
-          <option value="shipped">Shipped</option>
-          <option value="delivered">Delivered</option>
-          <option value="cancelled">Cancelled</option>
-          <option value="returned">Returned</option>
+          <option value="all">{at.orders.allOrderStatuses}</option>
+          <option value="confirmed">{at.common.statusLabels.confirmed}</option>
+          <option value="processing">{at.common.statusLabels.processing}</option>
+          <option value="ready_to_ship">{at.common.statusLabels.ready_to_ship}</option>
+          <option value="shipped">{at.common.statusLabels.shipped}</option>
+          <option value="delivered">{at.common.statusLabels.delivered}</option>
+          <option value="cancelled">{at.common.statusLabels.cancelled}</option>
+          <option value="returned">{at.common.statusLabels.returned}</option>
         </select>
         <select
           value={paymentFilter}
           onChange={(e) => setPaymentFilter(e.target.value)}
           className="h-10 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm"
         >
-          <option value="all">All Payment Statuses</option>
-          <option value="paid">Paid</option>
-          <option value="pending">Pending</option>
-          <option value="failed">Failed</option>
-          <option value="partially_refunded">Partially Refunded</option>
-          <option value="refunded">Refunded</option>
-          <option value="disputed">Disputed</option>
+          <option value="all">{at.orders.allPaymentStatuses}</option>
+          <option value="paid">{at.common.paymentLabels.paid}</option>
+          <option value="pending">{at.common.paymentLabels.pending}</option>
+          <option value="failed">{at.common.paymentLabels.failed}</option>
+          <option value="partially_refunded">{at.common.paymentLabels.partially_refunded}</option>
+          <option value="refunded">{at.common.paymentLabels.refunded}</option>
+          <option value="disputed">{at.common.paymentLabels.disputed}</option>
         </select>
       </div>
 
@@ -255,9 +260,9 @@ export function OrdersTab({ role }: { role: 'owner' | 'admin' | 'fulfillment' })
         {/* Order List */}
         <div className="space-y-2.5 lg:col-span-5 print:hidden">
           {loading ? (
-            <p className="text-sm text-[var(--color-text-secondary)]">Loading orders...</p>
+            <p className="text-sm text-[var(--color-text-secondary)]">{at.orders.loading}</p>
           ) : orders.length === 0 ? (
-            <p className="text-sm text-[var(--color-text-secondary)]">No matching orders found.</p>
+            <p className="text-sm text-[var(--color-text-secondary)]">{at.orders.empty}</p>
           ) : (
             orders.map((o) => (
               <button
@@ -288,10 +293,10 @@ export function OrdersTab({ role }: { role: 'owner' | 'admin' | 'fulfillment' })
                 </p>
                 <div className="mt-2 flex gap-2 font-heading text-[10px] tracking-[0.12em]">
                   <span className="rounded-[2px] border border-[var(--color-border)] px-2 py-0.5">
-                    PAY: {o.payment_status.toUpperCase()}
+                    {at.orders.payPrefix}: {at.common.paymentLabels[o.payment_status] ?? o.payment_status.toUpperCase()}
                   </span>
                   <span className="rounded-[2px] border border-[var(--color-primary)]/50 px-2 py-0.5 text-[var(--color-primary-hover)]">
-                    {o.order_status.replace(/_/g, ' ').toUpperCase()}
+                    {at.common.statusLabels[o.order_status] ?? o.order_status.replace(/_/g, ' ').toUpperCase()}
                   </span>
                 </div>
               </button>
@@ -303,7 +308,7 @@ export function OrdersTab({ role }: { role: 'owner' | 'admin' | 'fulfillment' })
         <div className="lg:col-span-7">
           {!selected ? (
             <div className="rounded-[2px] border border-[var(--color-border)] bg-[var(--color-surface)] p-8 text-center text-sm text-[var(--color-text-secondary)] print:hidden">
-              Select an order to inspect items, customer address, tracking, or refunds.
+              {at.orders.selectPrompt}
             </div>
           ) : (
             <div className="space-y-6 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-surface)] p-6 print:border-0 print:bg-white print:text-black">
@@ -311,8 +316,8 @@ export function OrdersTab({ role }: { role: 'owner' | 'admin' | 'fulfillment' })
                 <div>
                   <h3 className="font-display text-3xl">{selected.order_number}</h3>
                   <p className="text-xs text-[var(--color-text-secondary)]">
-                    {new Date(selected.created_at).toLocaleString('en-US')} · Payment:{' '}
-                    {selected.payment_status.toUpperCase()}
+                    {new Date(selected.created_at).toLocaleString(locale)} · {at.orders.paymentLabel}:{' '}
+                    {at.common.paymentLabels[selected.payment_status] ?? selected.payment_status.toUpperCase()}
                   </p>
                 </div>
 
@@ -323,7 +328,7 @@ export function OrdersTab({ role }: { role: 'owner' | 'admin' | 'fulfillment' })
                     className="inline-flex items-center gap-1.5 rounded-[2px] border border-[var(--color-border)] px-3 py-1.5 font-heading text-xs tracking-[0.12em] hover:border-white cursor-pointer"
                   >
                     <Printer className="h-3.5 w-3.5" />
-                    <span>PRINT PACKING SLIP</span>
+                    <span>{at.orders.printPackingSlip}</span>
                   </button>
                   <button
                     type="button"
@@ -331,7 +336,7 @@ export function OrdersTab({ role }: { role: 'owner' | 'admin' | 'fulfillment' })
                     className="inline-flex items-center gap-1.5 rounded-[2px] border border-[var(--color-border)] px-3 py-1.5 font-heading text-xs tracking-[0.12em] hover:border-white cursor-pointer"
                   >
                     <Mail className="h-3.5 w-3.5" />
-                    <span>RESEND EMAIL</span>
+                    <span>{at.orders.resendEmail}</span>
                   </button>
                 </div>
               </div>
@@ -341,7 +346,7 @@ export function OrdersTab({ role }: { role: 'owner' | 'admin' | 'fulfillment' })
                 <div className="rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] p-4 text-xs leading-relaxed print:bg-transparent">
                   <div className="mb-2 flex items-center justify-between">
                     <span className="font-heading tracking-[0.14em] text-[var(--color-metallic)]">
-                      SHIP TO
+                      {at.orders.shipTo}
                     </span>
                     <button
                       type="button"
@@ -349,7 +354,7 @@ export function OrdersTab({ role }: { role: 'owner' | 'admin' | 'fulfillment' })
                       className="inline-flex items-center gap-1 text-[var(--color-primary-hover)] hover:underline print:hidden cursor-pointer"
                     >
                       <Copy className="h-3 w-3" />
-                      <span>Copy</span>
+                      <span>{at.common.copy}</span>
                     </button>
                   </div>
                   <p className="font-semibold">
@@ -361,38 +366,38 @@ export function OrdersTab({ role }: { role: 'owner' | 'admin' | 'fulfillment' })
                     {selected.shipping_address.city}, {selected.shipping_address.state}{' '}
                     {selected.shipping_address.zipCode}
                   </p>
-                  <p>United States</p>
-                  <p className="mt-1">Phone: {selected.customer_phone}</p>
-                  <p>Email: {selected.customer_email}</p>
+                  <p>{at.orders.countryUs}</p>
+                  <p className="mt-1">{at.orders.phone}: {selected.customer_phone}</p>
+                  <p>{at.orders.email}: {selected.customer_email}</p>
                 </div>
 
                 <div className="rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] p-4 text-xs space-y-1.5 print:bg-transparent">
                   <span className="font-heading tracking-[0.14em] text-[var(--color-metallic)]">
-                    PAYMENT SUMMARY
+                    {at.orders.paymentSummary}
                   </span>
                   <div className="flex justify-between">
-                    <span>Subtotal</span>
+                    <span>{at.orders.subtotal}</span>
                     <span>{formatCents(selected.subtotal_cents)}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span>Discount</span>
+                    <span>{at.orders.discount}</span>
                     <span>-{formatCents(selected.discount_cents)}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span>Shipping Charged</span>
+                    <span>{at.orders.shippingCharged}</span>
                     <span>{formatCents(selected.shipping_cents)}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span>Tax</span>
+                    <span>{at.orders.tax}</span>
                     <span>{formatCents(selected.tax_cents)}</span>
                   </div>
                   <div className="flex justify-between border-t border-[var(--color-border)] pt-1.5 font-semibold text-sm">
-                    <span>Total Paid</span>
+                    <span>{at.orders.totalPaid}</span>
                     <span>{formatCents(selected.total_cents)}</span>
                   </div>
                   {selected.refunded_cents > 0 && (
                     <div className="flex justify-between text-red-400">
-                      <span>Refunded</span>
+                      <span>{at.orders.refunded}</span>
                       <span>-{formatCents(selected.refunded_cents)}</span>
                     </div>
                   )}
@@ -402,7 +407,7 @@ export function OrdersTab({ role }: { role: 'owner' | 'admin' | 'fulfillment' })
               {/* Line Items */}
               <div>
                 <h4 className="mb-2 font-heading text-xs tracking-[0.14em] text-[var(--color-metallic)]">
-                  ITEMS
+                  {at.orders.items}
                 </h4>
                 <ul className="divide-y divide-[var(--color-border)] text-sm">
                   {selected.order_items.map((i, idx) => (
@@ -420,7 +425,7 @@ export function OrdersTab({ role }: { role: 'owner' | 'admin' | 'fulfillment' })
               {/* Order Status Update */}
               <div className="border-t border-[var(--color-border)] pt-4 print:hidden">
                 <label className="block font-heading text-[11px] tracking-[0.14em] text-[var(--color-metallic)]">
-                  FULFILLMENT STATUS
+                  {at.orders.fulfillmentStatus}
                 </label>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {[
@@ -442,7 +447,7 @@ export function OrdersTab({ role }: { role: 'owner' | 'admin' | 'fulfillment' })
                           : 'border-[var(--color-border)] text-[var(--color-metallic)] hover:border-white'
                       }`}
                     >
-                      {st.replace(/_/g, ' ').toUpperCase()}
+                      {at.common.statusLabels[st] ?? st.replace(/_/g, ' ').toUpperCase()}
                     </button>
                   ))}
                 </div>
@@ -455,13 +460,13 @@ export function OrdersTab({ role }: { role: 'owner' | 'admin' | 'fulfillment' })
               >
                 <div className="flex items-center gap-2 font-heading text-xs tracking-[0.14em]">
                   <Truck className="h-4 w-4 text-[var(--color-primary)]" />
-                  <span>MANUAL SHIPMENT &amp; TRACKING REGISTRATION</span>
+                  <span>{at.orders.trackingHeading}</span>
                 </div>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <input
                     type="text"
                     required
-                    placeholder="Carrier (e.g. USPS, UPS, FedEx)"
+                    placeholder={at.orders.carrierPlaceholder}
                     value={carrierName}
                     onChange={(e) => setCarrierName(e.target.value)}
                     className="h-10 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-xs"
@@ -469,14 +474,14 @@ export function OrdersTab({ role }: { role: 'owner' | 'admin' | 'fulfillment' })
                   <input
                     type="text"
                     required
-                    placeholder="Tracking Number"
+                    placeholder={at.orders.trackingNumberPlaceholder}
                     value={trackingNumber}
                     onChange={(e) => setTrackingNumber(e.target.value)}
                     className="h-10 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-xs"
                   />
                   <input
                     type="url"
-                    placeholder="Tracking URL (https://...)"
+                    placeholder={at.orders.trackingUrlPlaceholder}
                     value={trackingUrl}
                     onChange={(e) => setTrackingUrl(e.target.value)}
                     className="h-10 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-xs"
@@ -490,7 +495,7 @@ export function OrdersTab({ role }: { role: 'owner' | 'admin' | 'fulfillment' })
                   <input
                     type="number"
                     step="0.01"
-                    placeholder="Actual Shipping Cost USD (optional)"
+                    placeholder={at.orders.actualShippingPlaceholder}
                     value={actualShippingDollars}
                     onChange={(e) => setActualShippingDollars(e.target.value)}
                     className="h-10 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-xs"
@@ -502,11 +507,11 @@ export function OrdersTab({ role }: { role: 'owner' | 'admin' | 'fulfillment' })
                       onChange={(e) => setSendTrackingEmail(e.target.checked)}
                       className="accent-[var(--color-primary)]"
                     />
-                    <span>Email tracking details to buyer</span>
+                    <span>{at.orders.emailTrackingLabel}</span>
                   </label>
                 </div>
                 <Button type="submit" variant="primary" size="sm">
-                  SAVE TRACKING &amp; MARK SHIPPED
+                  {at.orders.saveTrackingButton}
                 </Button>
               </form>
 
@@ -519,8 +524,9 @@ export function OrdersTab({ role }: { role: 'owner' | 'admin' | 'fulfillment' })
                   <div className="flex items-center gap-2 font-heading text-xs tracking-[0.14em]">
                     <RotateCcw className="h-4 w-4 text-[var(--color-primary)]" />
                     <span>
-                      ISSUE STRIPE REFUND (MAX:{' '}
-                      {formatCents(Math.max(0, selected.total_cents - selected.refunded_cents))})
+                      {at.orders.refundHeading(
+                        formatCents(Math.max(0, selected.total_cents - selected.refunded_cents))
+                      )}
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-3">
@@ -528,7 +534,7 @@ export function OrdersTab({ role }: { role: 'owner' | 'admin' | 'fulfillment' })
                       type="number"
                       step="0.01"
                       min="0.50"
-                      placeholder="Amount USD"
+                      placeholder={at.orders.refundAmountPlaceholder}
                       value={refundDollars}
                       onChange={(e) => setRefundDollars(e.target.value)}
                       className="h-10 w-40 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-xs"
@@ -540,10 +546,10 @@ export function OrdersTab({ role }: { role: 'owner' | 'admin' | 'fulfillment' })
                         onChange={(e) => setRestockItems(e.target.checked)}
                         className="accent-[var(--color-primary)]"
                       />
-                      <span>Restock items in inventory</span>
+                      <span>{at.orders.restockLabel}</span>
                     </label>
                     <Button type="submit" variant="secondary" size="sm">
-                      PROCESS REFUND
+                      {at.orders.processRefundButton}
                     </Button>
                   </div>
                 </form>

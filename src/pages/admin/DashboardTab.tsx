@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { AlertTriangle, DollarSign, Package, ShoppingCart, TrendingUp } from 'lucide-react';
 import { adminFetch } from '@/services/admin';
 import { formatCents } from '@/lib/formatCurrency';
+import { useLanguage } from '@/context/LanguageContext';
+import { ADMIN_TRANSLATIONS } from '@/i18n/adminTranslations';
 
 interface DashboardData {
   metrics: {
@@ -36,59 +38,61 @@ interface DashboardData {
 }
 
 export function DashboardTab() {
+  const { language } = useLanguage();
+  const at = ADMIN_TRANSLATIONS[language];
   const [data, setData] = useState<DashboardData | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     adminFetch<DashboardData>('/api/admin/manage?resource=dashboard')
       .then(setData)
-      .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load dashboard.'));
-  }, []);
+      .catch((err) => setError(err instanceof Error ? err.message : at.dashboard.loadError));
+  }, [at.dashboard.loadError]);
 
   if (error) {
     return <p className="text-sm text-[var(--color-primary-hover)]">{error}</p>;
   }
   if (!data) {
-    return <p className="text-sm text-[var(--color-text-secondary)]">Loading metrics...</p>;
+    return <p className="text-sm text-[var(--color-text-secondary)]">{at.dashboard.loading}</p>;
   }
 
   const m = data.metrics;
   const maxDailyCents = Math.max(100, ...data.dailySeries.map((d) => d.cents));
 
   const kpis = [
-    { label: 'Daily Sales', value: formatCents(m.dailySalesCents), icon: DollarSign },
-    { label: 'Weekly Sales', value: formatCents(m.weeklySalesCents), icon: TrendingUp },
-    { label: 'Monthly Sales', value: formatCents(m.monthlySalesCents), icon: TrendingUp },
-    { label: 'Annual Sales', value: formatCents(m.annualSalesCents), icon: DollarSign },
-    { label: 'Gross Revenue', value: formatCents(m.grossRevenueCents), icon: DollarSign },
-    { label: 'Refunds', value: formatCents(m.totalRefundsCents), icon: AlertTriangle },
-    { label: 'Total Orders', value: String(m.totalOrders), icon: ShoppingCart },
-    { label: 'Pending Fulfillment', value: String(m.pendingOrders), icon: Package },
-    { label: 'Shipped Orders', value: String(m.shippedOrders), icon: Package },
-    { label: 'Caps Sold', value: String(m.totalUnitsSold), icon: Package },
-    { label: 'Avg Order Value', value: formatCents(m.averageOrderValueCents), icon: DollarSign },
+    { label: at.dashboard.kpis.dailySales, value: formatCents(m.dailySalesCents), icon: DollarSign },
+    { label: at.dashboard.kpis.weeklySales, value: formatCents(m.weeklySalesCents), icon: TrendingUp },
+    { label: at.dashboard.kpis.monthlySales, value: formatCents(m.monthlySalesCents), icon: TrendingUp },
+    { label: at.dashboard.kpis.annualSales, value: formatCents(m.annualSalesCents), icon: DollarSign },
+    { label: at.dashboard.kpis.grossRevenue, value: formatCents(m.grossRevenueCents), icon: DollarSign },
+    { label: at.dashboard.kpis.refunds, value: formatCents(m.totalRefundsCents), icon: AlertTriangle },
+    { label: at.dashboard.kpis.totalOrders, value: String(m.totalOrders), icon: ShoppingCart },
+    { label: at.dashboard.kpis.pendingFulfillment, value: String(m.pendingOrders), icon: Package },
+    { label: at.dashboard.kpis.shippedOrders, value: String(m.shippedOrders), icon: Package },
+    { label: at.dashboard.kpis.capsSold, value: String(m.totalUnitsSold), icon: Package },
+    { label: at.dashboard.kpis.avgOrderValue, value: formatCents(m.averageOrderValueCents), icon: DollarSign },
     {
-      label: 'Shipping Charged / Actual',
+      label: at.dashboard.kpis.shippingChargedActual,
       value: `${formatCents(m.totalShippingChargedCents)} / ${formatCents(m.totalActualShippingCents)}`,
       icon: Package,
     },
     {
-      label: 'Estimated Profit',
+      label: at.dashboard.kpis.estimatedProfit,
       value:
         m.estimatedProfitCents !== null
           ? formatCents(m.estimatedProfitCents)
-          : 'Needs unit cost & actual shipping',
+          : at.dashboard.needsCostAndShipping,
       icon: TrendingUp,
     },
-    { label: 'Out of Stock / Low Stock', value: `${m.outOfStockCount} / ${m.lowStockCount}`, icon: AlertTriangle },
+    { label: at.dashboard.kpis.outOfLowStock, value: `${m.outOfStockCount} / ${m.lowStockCount}`, icon: AlertTriangle },
   ];
 
   return (
     <div className="space-y-8">
       <div>
-        <h2 className="font-display text-3xl text-[var(--color-text-primary)]">OVERVIEW.</h2>
+        <h2 className="font-display text-3xl text-[var(--color-text-primary)]">{at.dashboard.heading}</h2>
         <p className="text-xs text-[var(--color-text-secondary)]">
-          Live revenue, fulfillment, and inventory metrics from PostgreSQL.
+          {at.dashboard.subtitle}
         </p>
       </div>
 
@@ -117,10 +121,10 @@ export function DashboardTab() {
       <div className="rounded-[2px] border border-[var(--color-border)] bg-[var(--color-surface)] p-6">
         <div className="mb-4 flex items-center justify-between">
           <h3 className="font-heading text-xs font-semibold tracking-[0.18em] text-[var(--color-metallic)]">
-            LAST 30 DAYS NET REVENUE (USD)
+            {at.dashboard.chartTitle}
           </h3>
           <span className="text-xs text-[var(--color-text-secondary)]">
-            Peak day: {formatCents(maxDailyCents)}
+            {at.dashboard.peakDay(formatCents(maxDailyCents))}
           </span>
         </div>
 
@@ -149,10 +153,10 @@ export function DashboardTab() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div className="rounded-[2px] border border-[var(--color-border)] bg-[var(--color-surface)] p-6">
           <h3 className="mb-4 font-heading text-xs font-semibold tracking-[0.18em] text-[var(--color-metallic)]">
-            TOP SELLING CAPS
+            {at.dashboard.topSellingCaps}
           </h3>
           {data.topProducts.length === 0 ? (
-            <p className="text-xs text-[var(--color-text-secondary)]">No paid sales recorded yet.</p>
+            <p className="text-xs text-[var(--color-text-secondary)]">{at.dashboard.noPaidSales}</p>
           ) : (
             <ul className="divide-y divide-[var(--color-border)] text-sm">
               {data.topProducts.map((p) => (
@@ -160,7 +164,7 @@ export function DashboardTab() {
                   <div>
                     <p className="font-medium text-[var(--color-text-primary)]">{p.name}</p>
                     <p className="text-xs text-[var(--color-text-secondary)]">
-                      {p.sku} · {p.units} units
+                      {p.sku} · {p.units} {at.dashboard.units}
                     </p>
                   </div>
                   <span className="font-semibold">{formatCents(p.revenueCents)}</span>
@@ -172,10 +176,10 @@ export function DashboardTab() {
 
         <div className="rounded-[2px] border border-[var(--color-border)] bg-[var(--color-surface)] p-6">
           <h3 className="mb-4 font-heading text-xs font-semibold tracking-[0.18em] text-[var(--color-metallic)]">
-            INVENTORY ALERTS
+            {at.dashboard.inventoryAlerts}
           </h3>
           {data.outOfStockProducts.length === 0 && data.lowStockItems.length === 0 ? (
-            <p className="text-xs text-[var(--color-text-secondary)]">All SKUs are above low-stock thresholds.</p>
+            <p className="text-xs text-[var(--color-text-secondary)]">{at.dashboard.allSkusHealthy}</p>
           ) : (
             <div className="space-y-2 text-xs">
               {data.outOfStockProducts.map((p) => (
@@ -186,7 +190,7 @@ export function DashboardTab() {
                   <span>
                     {p.name} ({p.sku})
                   </span>
-                  <span className="font-heading text-red-400">OUT OF STOCK</span>
+                  <span className="font-heading text-red-400">{at.dashboard.outOfStock}</span>
                 </div>
               ))}
               {data.lowStockItems.map((i, idx) => (
@@ -198,7 +202,7 @@ export function DashboardTab() {
                     {i.name} ({i.sku})
                   </span>
                   <span className="font-heading text-[var(--color-primary-hover)]">
-                    {i.available} LEFT (THRESHOLD {i.threshold})
+                    {at.dashboard.leftWithThreshold(i.available, i.threshold)}
                   </span>
                 </div>
               ))}

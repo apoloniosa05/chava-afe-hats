@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Trash2 } from 'lucide-react';
 import { adminFetch } from '@/services/admin';
 import { useToast } from '@/context/ToastContext';
+import { useLanguage } from '@/context/LanguageContext';
+import { ADMIN_TRANSLATIONS } from '@/i18n/adminTranslations';
 import { formatCents } from '@/lib/formatCurrency';
 import { Button } from '@/components/ui/Button';
 
@@ -21,6 +23,9 @@ interface AdminDiscount {
 
 export function DiscountsTab() {
   const { showToast } = useToast();
+  const { language } = useLanguage();
+  const at = ADMIN_TRANSLATIONS[language];
+  const locale = language === 'es' ? 'es-MX' : 'en-US';
   const [discounts, setDiscounts] = useState<AdminDiscount[]>([]);
   const [form, setForm] = useState({
     code: '',
@@ -67,7 +72,7 @@ export function DiscountsTab() {
       }),
     });
 
-    showToast({ type: 'success', title: 'PROMO CODE CREATED' });
+    showToast({ type: 'success', title: at.discounts.toastCreated });
     setForm({
       code: '',
       description: '',
@@ -111,10 +116,10 @@ export function DiscountsTab() {
     <div className="space-y-6">
       <div>
         <h2 className="font-display text-3xl text-[var(--color-text-primary)]">
-          DISCOUNTS &amp; PROMOS.
+          {at.discounts.heading}
         </h2>
         <p className="text-xs text-[var(--color-text-secondary)]">
-          All coupon codes are validated server-side before Stripe Checkout creation.
+          {at.discounts.subtitle}
         </p>
       </div>
 
@@ -123,13 +128,13 @@ export function DiscountsTab() {
         className="space-y-4 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-surface)] p-5"
       >
         <h3 className="font-heading text-xs font-semibold tracking-[0.16em] text-[var(--color-metallic)]">
-          CREATE PROMO CODE
+          {at.discounts.createTitle}
         </h3>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <input
             type="text"
             required
-            placeholder="Code (e.g. FAMILY15)"
+            placeholder={at.discounts.codePlaceholder}
             value={form.code}
             onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })}
             className="h-10 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] px-3 text-sm"
@@ -139,15 +144,19 @@ export function DiscountsTab() {
             onChange={(e) => setForm({ ...form, type: e.target.value as AdminDiscount['type'] })}
             className="h-10 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] px-3 text-sm"
           >
-            <option value="percentage">Percentage (%)</option>
-            <option value="fixed_amount">Fixed Amount (USD)</option>
-            <option value="free_shipping">Free Shipping</option>
+            <option value="percentage">{at.discounts.types.percentage}</option>
+            <option value="fixed_amount">{at.discounts.types.fixed_amount}</option>
+            <option value="free_shipping">{at.discounts.types.free_shipping}</option>
           </select>
           <input
             type="number"
             step={form.type === 'fixed_amount' ? '0.01' : '1'}
             disabled={form.type === 'free_shipping'}
-            placeholder={form.type === 'fixed_amount' ? 'Amount USD' : 'Percentage %'}
+            placeholder={
+              form.type === 'fixed_amount'
+                ? at.discounts.amountUsdPlaceholder
+                : at.discounts.percentPlaceholder
+            }
             value={form.value}
             onChange={(e) => setForm({ ...form, value: e.target.value })}
             className="h-10 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] px-3 text-sm disabled:opacity-40"
@@ -155,14 +164,14 @@ export function DiscountsTab() {
           <input
             type="number"
             step="0.01"
-            placeholder="Min Subtotal USD"
+            placeholder={at.discounts.minSubtotalPlaceholder}
             value={form.minSubtotalDollars}
             onChange={(e) => setForm({ ...form, minSubtotalDollars: e.target.value })}
             className="h-10 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] px-3 text-sm"
           />
           <input
             type="number"
-            placeholder="Max Uses (optional)"
+            placeholder={at.discounts.maxUsesPlaceholder}
             value={form.maxUses}
             onChange={(e) => setForm({ ...form, maxUses: e.target.value })}
             className="h-10 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] px-3 text-sm"
@@ -175,7 +184,7 @@ export function DiscountsTab() {
           />
         </div>
         <Button type="submit" variant="primary" size="sm">
-          SAVE PROMO CODE
+          {at.discounts.saveButton}
         </Button>
       </form>
 
@@ -190,16 +199,16 @@ export function DiscountsTab() {
                 {d.code}{' '}
                 <span className="ml-2 text-xs text-[var(--color-primary-hover)]">
                   {d.type === 'percentage'
-                    ? `${d.value}% OFF`
+                    ? `${d.value}% ${at.discounts.off}`
                     : d.type === 'fixed_amount'
-                      ? `${formatCents(d.value)} OFF`
-                      : 'FREE SHIPPING'}
+                      ? `${formatCents(d.value)} ${at.discounts.off}`
+                      : at.discounts.freeShipping}
                 </span>
               </p>
               <p className="text-xs text-[var(--color-text-secondary)]">
-                Min subtotal: {formatCents(d.min_subtotal_cents)} · Uses: {d.uses_count}
+                {at.discounts.minSubtotal}: {formatCents(d.min_subtotal_cents)} · {at.discounts.uses}: {d.uses_count}
                 {d.max_uses ? ` / ${d.max_uses}` : ''}
-                {d.expires_at ? ` · Expires ${new Date(d.expires_at).toLocaleDateString('en-US')}` : ''}
+                {d.expires_at ? ` · ${at.discounts.expires} ${new Date(d.expires_at).toLocaleDateString(locale)}` : ''}
               </p>
             </div>
 
@@ -213,12 +222,12 @@ export function DiscountsTab() {
                     : 'border-[var(--color-border)] text-[var(--color-text-secondary)]'
                 }`}
               >
-                {d.active ? 'ACTIVE' : 'PAUSED'}
+                {d.active ? at.common.active : at.common.paused}
               </button>
               <button
                 type="button"
                 onClick={() => handleDelete(d.id)}
-                aria-label={`Delete ${d.code}`}
+                aria-label={at.discounts.deleteAria(d.code)}
                 className="rounded-[2px] border border-[var(--color-border)] p-1.5 text-[var(--color-text-secondary)] hover:text-red-400 cursor-pointer"
               >
                 <Trash2 className="h-4 w-4" />

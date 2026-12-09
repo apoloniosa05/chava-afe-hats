@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ShieldCheck } from 'lucide-react';
 import { adminFetch } from '@/services/admin';
 import { useToast } from '@/context/ToastContext';
+import { useLanguage } from '@/context/LanguageContext';
+import { ADMIN_TRANSLATIONS } from '@/i18n/adminTranslations';
 import { formatCents } from '@/lib/formatCurrency';
 import { getSupabaseBrowserClient } from '@/lib/supabaseClient';
 import { Button } from '@/components/ui/Button';
@@ -20,6 +22,9 @@ interface TaxReport {
 
 export function SettingsTab({ hasMfaEnrolled }: { hasMfaEnrolled: boolean }) {
   const { showToast } = useToast();
+  const { language } = useLanguage();
+  const at = ADMIN_TRANSLATIONS[language];
+  const locale = language === 'es' ? 'es-MX' : 'en-US';
   const [settings, setSettings] = useState<Record<string, unknown> | null>(null);
   const [taxReport, setTaxReport] = useState<TaxReport | null>(null);
   const [auditLogs, setAuditLogs] = useState<Array<Record<string, unknown>>>([]);
@@ -53,7 +58,7 @@ export function SettingsTab({ hasMfaEnrolled }: { hasMfaEnrolled: boolean }) {
       method: 'PATCH',
       body: JSON.stringify(settings),
     });
-    showToast({ type: 'success', title: 'SETTINGS SAVED' });
+    showToast({ type: 'success', title: at.settings.toasts.settingsSaved });
     await loadAll();
   };
 
@@ -69,7 +74,7 @@ export function SettingsTab({ hasMfaEnrolled }: { hasMfaEnrolled: boolean }) {
       body: JSON.stringify({ tax_registrations: updated }),
     });
     setNewRegId('');
-    showToast({ type: 'success', title: 'TAX REGISTRATION UPDATED' });
+    showToast({ type: 'success', title: at.settings.toasts.taxUpdated });
     await loadAll();
   };
 
@@ -80,8 +85,8 @@ export function SettingsTab({ hasMfaEnrolled }: { hasMfaEnrolled: boolean }) {
     if (error || !data) {
       showToast({
         type: 'warning',
-        title: 'MFA ERROR',
-        description: error?.message ?? 'Unable to enroll TOTP',
+        title: at.settings.toasts.mfaError,
+        description: error?.message ?? at.settings.toasts.mfaEnrollError,
       });
       return;
     }
@@ -103,16 +108,16 @@ export function SettingsTab({ hasMfaEnrolled }: { hasMfaEnrolled: boolean }) {
       code: enrollCode.trim(),
     });
     if (error) {
-      showToast({ type: 'warning', title: 'INVALID CODE', description: error.message });
+      showToast({ type: 'warning', title: at.settings.toasts.invalidCode, description: error.message });
       return;
     }
     setEnrollQr(null);
     setEnrollCode('');
-    showToast({ type: 'success', title: 'MFA ENABLED' });
+    showToast({ type: 'success', title: at.settings.toasts.mfaEnabled });
   };
 
   if (!settings) {
-    return <p className="text-sm text-[var(--color-text-secondary)]">Loading settings...</p>;
+    return <p className="text-sm text-[var(--color-text-secondary)]">{at.settings.loading}</p>;
   }
 
   const policies = (settings.policies ?? {}) as Record<
@@ -124,10 +129,10 @@ export function SettingsTab({ hasMfaEnrolled }: { hasMfaEnrolled: boolean }) {
     <div className="space-y-8">
       <div>
         <h2 className="font-display text-3xl text-[var(--color-text-primary)]">
-          STORE SETTINGS, TAX &amp; POLICIES.
+          {at.settings.heading}
         </h2>
         <p className="text-xs text-[var(--color-text-secondary)]">
-          Manage branding, live sales switch, Stripe Tax registrations, policies, MFA, and audit logs.
+          {at.settings.subtitle}
         </p>
       </div>
 
@@ -139,7 +144,7 @@ export function SettingsTab({ hasMfaEnrolled }: { hasMfaEnrolled: boolean }) {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label className="block font-heading text-[11px] tracking-[0.14em] text-[var(--color-metallic)]">
-              STORE NAME
+              {at.settings.storeNameLabel}
             </label>
             <input
               type="text"
@@ -150,7 +155,7 @@ export function SettingsTab({ hasMfaEnrolled }: { hasMfaEnrolled: boolean }) {
           </div>
           <div>
             <label className="block font-heading text-[11px] tracking-[0.14em] text-[var(--color-metallic)]">
-              CUSTOMER CONTACT EMAIL
+              {at.settings.contactEmailLabel}
             </label>
             <input
               type="email"
@@ -161,7 +166,7 @@ export function SettingsTab({ hasMfaEnrolled }: { hasMfaEnrolled: boolean }) {
           </div>
           <div>
             <label className="block font-heading text-[11px] tracking-[0.14em] text-[var(--color-metallic)]">
-              ADMIN NOTIFICATION EMAIL
+              {at.settings.adminEmailLabel}
             </label>
             <input
               type="email"
@@ -174,7 +179,7 @@ export function SettingsTab({ hasMfaEnrolled }: { hasMfaEnrolled: boolean }) {
           </div>
           <div>
             <label className="block font-heading text-[11px] tracking-[0.14em] text-[var(--color-metallic)]">
-              LOGO URL
+              {at.settings.logoUrlLabel}
             </label>
             <input
               type="text"
@@ -195,7 +200,7 @@ export function SettingsTab({ hasMfaEnrolled }: { hasMfaEnrolled: boolean }) {
               }
               className="h-4 w-4 accent-[var(--color-primary)]"
             />
-            <span>Enable Live Checkout (only turn on after verifying Stripe, stock, shipping, tax &amp; policies)</span>
+            <span>{at.settings.enableLiveCheckout}</span>
           </label>
 
           <label className="flex items-center gap-2.5 cursor-pointer">
@@ -205,14 +210,14 @@ export function SettingsTab({ hasMfaEnrolled }: { hasMfaEnrolled: boolean }) {
               onChange={(e) => setSettings({ ...settings, stripe_tax_enabled: e.target.checked })}
               className="h-4 w-4 accent-[var(--color-primary)]"
             />
-            <span>Enable Stripe Tax (automatic U.S. sales tax by registered nexus)</span>
+            <span>{at.settings.enableStripeTax}</span>
           </label>
         </div>
 
         {/* Editable Policies */}
         <div className="space-y-4 border-t border-[var(--color-border)] pt-4">
           <h3 className="font-heading text-xs font-semibold tracking-[0.16em] text-[var(--color-metallic)]">
-            EDITABLE STORE POLICIES (REQUIRE OWNER APPROVAL)
+            {at.settings.policiesTitle}
           </h3>
           {(['shipping', 'returns', 'privacy', 'terms'] as const).map((key) => {
             const p = policies[key];
@@ -241,7 +246,7 @@ export function SettingsTab({ hasMfaEnrolled }: { hasMfaEnrolled: boolean }) {
                       }
                       className="accent-[var(--color-primary)]"
                     />
-                    <span>Approved by Owner</span>
+                    <span>{at.settings.approvedByOwner}</span>
                   </label>
                 </div>
                 <textarea
@@ -264,7 +269,7 @@ export function SettingsTab({ hasMfaEnrolled }: { hasMfaEnrolled: boolean }) {
         </div>
 
         <Button type="submit" variant="primary" size="md">
-          SAVE ALL SETTINGS
+          {at.settings.saveAllSettings}
         </Button>
       </form>
 
@@ -272,8 +277,7 @@ export function SettingsTab({ hasMfaEnrolled }: { hasMfaEnrolled: boolean }) {
       {taxReport && (
         <div className="space-y-4 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-surface)] p-6">
           <h3 className="font-heading text-xs font-semibold tracking-[0.16em] text-[var(--color-metallic)]">
-            U.S. SALES TAX REGISTRATIONS &amp; COLLECTED TAX REPORT (TOTAL:{' '}
-            {formatCents(taxReport.totalTaxCollectedCents)})
+            {at.settings.taxReportTitle(formatCents(taxReport.totalTaxCollectedCents))}
           </h3>
 
           <div className="flex flex-wrap gap-2">
@@ -282,18 +286,18 @@ export function SettingsTab({ hasMfaEnrolled }: { hasMfaEnrolled: boolean }) {
               maxLength={2}
               value={newRegState}
               onChange={(e) => setNewRegState(e.target.value.toUpperCase())}
-              placeholder="State (e.g. CA)"
+              placeholder={at.settings.statePlaceholder}
               className="h-9 w-24 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] px-3 text-xs"
             />
             <input
               type="text"
               value={newRegId}
               onChange={(e) => setNewRegId(e.target.value)}
-              placeholder="State Tax Permit / Registration ID"
+              placeholder={at.settings.permitPlaceholder}
               className="h-9 flex-1 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] px-3 text-xs"
             />
             <Button type="button" variant="secondary" size="sm" onClick={handleAddTaxReg}>
-              ADD REGISTRATION
+              {at.settings.addRegistration}
             </Button>
           </div>
 
@@ -304,7 +308,7 @@ export function SettingsTab({ hasMfaEnrolled }: { hasMfaEnrolled: boolean }) {
                   key={r.state}
                   className="rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] px-3 py-1"
                 >
-                  {r.state}: {r.registrationId || 'Registered'}
+                  {r.state}: {r.registrationId || at.settings.registered}
                 </span>
               ))}
             </div>
@@ -315,7 +319,8 @@ export function SettingsTab({ hasMfaEnrolled }: { hasMfaEnrolled: boolean }) {
               {taxReport.byState.map((row) => (
                 <li key={row.state} className="flex justify-between py-2">
                   <span>
-                    {row.state} · {row.orders} order(s) · Taxable: {formatCents(row.taxableSalesCents)}
+                    {row.state} · {at.settings.orderCount(row.orders)} · {at.settings.taxableLabel}:{' '}
+                    {formatCents(row.taxableSalesCents)}
                   </span>
                   <span className="font-semibold">{formatCents(row.taxCents)}</span>
                 </li>
@@ -332,37 +337,35 @@ export function SettingsTab({ hasMfaEnrolled }: { hasMfaEnrolled: boolean }) {
             <ShieldCheck className="h-5 w-5 text-[var(--color-primary)]" />
             <div>
               <h3 className="font-heading text-xs font-semibold tracking-[0.16em]">
-                ADMIN MULTI-FACTOR AUTHENTICATION (TOTP)
+                {at.settings.mfaTitle}
               </h3>
               <p className="text-xs text-[var(--color-text-secondary)]">
-                {hasMfaEnrolled
-                  ? 'TOTP Authenticator is active on your admin account.'
-                  : 'Enroll an authenticator app (1Password, Google Authenticator, Authy) to protect admin actions.'}
+                {hasMfaEnrolled ? at.settings.mfaActiveDesc : at.settings.mfaInactiveDesc}
               </p>
             </div>
           </div>
 
           {!hasMfaEnrolled && !enrollQr && (
             <Button type="button" variant="secondary" size="sm" onClick={handleStartMfaEnroll}>
-              ENABLE MFA
+              {at.settings.enableMfa}
             </Button>
           )}
         </div>
 
         {enrollQr && (
           <form onSubmit={handleVerifyMfaEnroll} className="mt-4 flex flex-wrap items-center gap-4">
-            <img src={enrollQr} alt="Scan TOTP QR Code" className="h-32 w-32 bg-white p-2" />
+            <img src={enrollQr} alt={at.settings.qrAlt} className="h-32 w-32 bg-white p-2" />
             <div className="space-y-2">
               <input
                 type="text"
                 inputMode="numeric"
                 value={enrollCode}
                 onChange={(e) => setEnrollCode(e.target.value)}
-                placeholder="6-digit code"
+                placeholder={at.settings.codePlaceholder}
                 className="h-10 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] px-3 text-sm"
               />
               <Button type="submit" variant="primary" size="sm">
-                VERIFY &amp; ACTIVATE
+                {at.settings.verifyActivate}
               </Button>
             </div>
           </form>
@@ -372,17 +375,17 @@ export function SettingsTab({ hasMfaEnrolled }: { hasMfaEnrolled: boolean }) {
       {/* Audit Log */}
       <div className="rounded-[2px] border border-[var(--color-border)] bg-[var(--color-surface)] p-6">
         <h3 className="mb-3 font-heading text-xs font-semibold tracking-[0.16em] text-[var(--color-metallic)]">
-          RECENT ADMIN AUDIT LOGS
+          {at.settings.auditTitle}
         </h3>
         <div className="max-h-64 overflow-y-auto divide-y divide-[var(--color-border)] text-xs">
           {auditLogs.map((log) => (
             <div key={String(log.id)} className="flex justify-between gap-4 py-2">
               <span>
                 <strong>{String(log.action)}</strong> · {String(log.resource_type)} ·{' '}
-                {String(log.actor_email ?? 'system')}
+                {String(log.actor_email ?? at.settings.systemActor)}
               </span>
               <span className="text-[var(--color-text-secondary)]">
-                {new Date(String(log.created_at)).toLocaleString('en-US')}
+                {new Date(String(log.created_at)).toLocaleString(locale)}
               </span>
             </div>
           ))}

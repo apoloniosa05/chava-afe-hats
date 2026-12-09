@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { Lock, LogOut, ShieldCheck } from 'lucide-react';
 import { getSupabaseBrowserClient } from '@/lib/supabaseClient';
 import { adminFetch } from '@/services/admin';
+import { useLanguage } from '@/context/LanguageContext';
+import { ADMIN_TRANSLATIONS } from '@/i18n/adminTranslations';
 import { Button } from '@/components/ui/Button';
 
 export interface AdminAuthState {
@@ -27,6 +29,8 @@ export function AdminGate({
   children: (state: AdminAuthState, refresh: () => void, signOut: () => void) => ReactNode;
 }) {
   const supabase = getSupabaseBrowserClient();
+  const { language, setLanguage } = useLanguage();
+  const at = ADMIN_TRANSLATIONS[language];
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -38,7 +42,7 @@ export function AdminGate({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    document.title = 'Admin Portal — CHAVA HATS × AFE HATS';
+    document.title = at.gate.pageTitle;
     const meta = document.createElement('meta');
     meta.name = 'robots';
     meta.content = 'noindex, nofollow';
@@ -46,48 +50,75 @@ export function AdminGate({
     return () => {
       meta.remove();
     };
-  }, []);
+  }, [at.gate.pageTitle]);
 
-  const verifyAdminSession = useCallback(async () => {
-    if (!supabase) {
-      setLoading(false);
-      return;
-    }
+  const languageToggle = (
+    <div
+      role="group"
+      aria-label={at.shell.languageAria}
+      className="inline-flex items-center rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] p-0.5"
+    >
+      {(['en', 'es'] as const).map((lang) => (
+        <button
+          key={lang}
+          type="button"
+          aria-pressed={language === lang}
+          onClick={() => setLanguage(lang)}
+          className={`rounded-[1px] px-2 py-1 font-heading text-[10px] font-semibold tracking-[0.12em] cursor-pointer ${
+            language === lang
+              ? 'bg-[var(--color-primary)] text-white'
+              : 'text-[var(--color-metallic)] hover:text-white'
+          }`}
+        >
+          {lang.toUpperCase()}
+        </button>
+      ))}
+    </div>
+  );
 
-    setLoading(true);
-    setError(null);
-    try {
-      const { data } = await supabase.auth.getSession();
-      if (!data.session) {
-        setAuthState(null);
-        setNeedsMfa(false);
+  const verifyAdminSession = useCallback(
+    async (showExpiredError = false) => {
+      if (!supabase) {
+        setLoading(false);
         return;
       }
 
-      const res = await adminFetch<AdminAuthState & { needsMfaChallenge?: boolean }>(
-        '/api/admin/auth'
-      );
-      if (res.needsMfaChallenge) {
-        const factorsRes = await supabase.auth.mfa.listFactors();
-        const totp = factorsRes.data?.totp?.[0];
-        setMfaFactorId(totp?.id ?? null);
-        setNeedsMfa(true);
+      setLoading(true);
+      setError(null);
+      try {
+        const { data } = await supabase.auth.getSession();
+        if (!data.session) {
+          setAuthState(null);
+          setNeedsMfa(false);
+          return;
+        }
+
+        const res = await adminFetch<AdminAuthState & { needsMfaChallenge?: boolean }>(
+          '/api/admin/auth'
+        );
+        if (res.needsMfaChallenge) {
+          const factorsRes = await supabase.auth.mfa.listFactors();
+          const totp = factorsRes.data?.totp?.[0];
+          setMfaFactorId(totp?.id ?? null);
+          setNeedsMfa(true);
+          setAuthState(null);
+        } else {
+          setNeedsMfa(false);
+          setAuthState(res);
+        }
+      } catch (err) {
         setAuthState(null);
-      } else {
-        setNeedsMfa(false);
-        setAuthState(res);
+        const msg = err instanceof Error ? err.message : at.gate.accessDenied;
+        if (showExpiredError || !msg.includes('expired')) setError(msg);
+      } finally {
+        setLoading(false);
       }
-    } catch (err) {
-      setAuthState(null);
-      const msg = err instanceof Error ? err.message : 'Admin access denied.';
-      if (!msg.includes('expired')) setError(msg);
-    } finally {
-      setLoading(false);
-    }
-  }, [supabase]);
+    },
+    [supabase, at.gate.accessDenied]
+  );
 
   useEffect(() => {
-    verifyAdminSession();
+    verifyAdminSession(false);
   }, [verifyAdminSession]);
 
   const handleLogin = async (e: FormEvent) => {
@@ -101,12 +132,12 @@ export function AdminGate({
         password,
       });
       if (signInErr) throw signInErr;
-      await verifyAdminSession();
+      await verifyAdminSession(true);
       await adminFetch('/api/admin/auth', { method: 'POST', body: JSON.stringify({}) }).catch(
         () => {}
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Sign-in failed.');
+      setError(err instanceof Error ? err.message : at.gate.signInFailed);
       setLoading(false);
     }
   };
@@ -120,7 +151,7 @@ export function AdminGate({
       const { data: challenge, error: chalErr } = await supabase.auth.mfa.challenge({
         factorId: mfaFactorId,
       });
-      if (chalErr || !challenge) throw chalErr ?? new Error('MFA challenge failed');
+      if (chalErr || !challenge) throw chalErr ?? new Error(at.gate.mfaChallengeFailed);
 
       const { error: verifyErr } = await supabase.auth.mfa.verify({
         factorId: mfaFactorId,
@@ -130,9 +161,9 @@ export function AdminGate({
       if (verifyErr) throw verifyErr;
 
       setMfaCode('');
-      await verifyAdminSession();
+      await verifyAdminSession(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Invalid MFA code.');
+      setError(err instanceof Error ? err.message : at.gate.invalidMfaCode);
       setLoading(false);
     }
   };
@@ -148,17 +179,19 @@ export function AdminGate({
     return (
       <div className="flex min-h-svh items-center justify-center bg-[var(--color-background)] p-6 text-[var(--color-text-primary)]">
         <div className="max-w-md rounded-[2px] border border-[var(--color-border)] bg-[var(--color-surface)] p-8">
-          <Lock className="h-8 w-8 text-[var(--color-primary)]" />
-          <h1 className="mt-4 font-display text-3xl">ADMIN AUTH NOT CONFIGURED</h1>
+          <div className="flex items-center justify-between gap-2">
+            <Lock className="h-8 w-8 text-[var(--color-primary)]" />
+            {languageToggle}
+          </div>
+          <h1 className="mt-4 font-display text-3xl">{at.gate.notConfiguredTitle}</h1>
           <p className="mt-2 text-sm text-[var(--color-text-secondary)]">
-            Set <code>VITE_SUPABASE_URL</code>, <code>VITE_SUPABASE_PUBLISHABLE_KEY</code>, and{' '}
-            <code>SUPABASE_SERVICE_ROLE_KEY</code> to unlock the private admin portal.
+            {at.gate.notConfiguredBody}
           </p>
           <Link
             to="/"
             className="mt-6 inline-block font-heading text-xs tracking-[0.16em] text-[var(--color-primary-hover)] underline"
           >
-            RETURN TO STOREFRONT
+            {at.gate.returnStorefront}
           </Link>
         </div>
       </div>
@@ -168,7 +201,7 @@ export function AdminGate({
   if (loading) {
     return (
       <div className="flex min-h-svh items-center justify-center bg-[var(--color-background)] text-[var(--color-metallic)]">
-        <span className="font-heading text-xs tracking-[0.2em]">VERIFYING ADMIN ACCESS...</span>
+        <span className="font-heading text-xs tracking-[0.2em]">{at.gate.verifying}</span>
       </div>
     );
   }
@@ -180,10 +213,13 @@ export function AdminGate({
           onSubmit={handleVerifyMfa}
           className="w-full max-w-md rounded-[2px] border border-[var(--color-border)] bg-[var(--color-surface)] p-8"
         >
-          <ShieldCheck className="h-8 w-8 text-[var(--color-primary)]" />
-          <h1 className="mt-4 font-display text-3xl">TWO-FACTOR VERIFICATION</h1>
+          <div className="flex items-center justify-between gap-2">
+            <ShieldCheck className="h-8 w-8 text-[var(--color-primary)]" />
+            {languageToggle}
+          </div>
+          <h1 className="mt-4 font-display text-3xl">{at.gate.mfaTitle}</h1>
           <p className="mt-1 text-xs text-[var(--color-text-secondary)]">
-            Enter the 6-digit code from your authenticator app.
+            {at.gate.mfaSubtitle}
           </p>
 
           <input
@@ -192,7 +228,7 @@ export function AdminGate({
             autoComplete="one-time-code"
             value={mfaCode}
             onChange={(e) => setMfaCode(e.target.value)}
-            placeholder="000000"
+            placeholder={at.gate.mfaPlaceholder}
             className="mt-5 h-12 w-full rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] px-4 text-center font-mono text-lg tracking-[0.3em]"
           />
 
@@ -200,12 +236,12 @@ export function AdminGate({
 
           <div className="mt-5 flex gap-3">
             <Button type="submit" variant="primary" size="md" className="flex-1">
-              VERIFY CODE
+              {at.gate.verifyCode}
             </Button>
             <button
               type="button"
               onClick={handleSignOut}
-              aria-label="Sign out"
+              aria-label={at.gate.signOutAria}
               className="rounded-[2px] border border-[var(--color-border)] px-3 text-[var(--color-metallic)] hover:text-white cursor-pointer"
             >
               <LogOut className="h-4 w-4" />
@@ -223,21 +259,24 @@ export function AdminGate({
           onSubmit={handleLogin}
           className="w-full max-w-md rounded-[2px] border border-[var(--color-border)] bg-[var(--color-surface)] p-8"
         >
-          <div className="flex items-center gap-2">
-            <Lock className="h-5 w-5 text-[var(--color-primary)]" />
-            <span className="font-heading text-xs font-semibold tracking-[0.2em] text-[var(--color-primary)]">
-              PRIVATE ADMIN ACCESS
-            </span>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Lock className="h-5 w-5 text-[var(--color-primary)]" />
+              <span className="font-heading text-xs font-semibold tracking-[0.2em] text-[var(--color-primary)]">
+                {at.gate.privateBadge}
+              </span>
+            </div>
+            {languageToggle}
           </div>
-          <h1 className="mt-2 font-display text-4xl">CHAVA × AFE ADMIN</h1>
+          <h1 className="mt-2 font-display text-4xl">{at.gate.title}</h1>
           <p className="mt-1 text-xs text-[var(--color-text-secondary)]">
-            Authorized staff only. All admin actions are logged.
+            {at.gate.subtitle}
           </p>
 
           <div className="mt-6 space-y-4">
             <div>
               <label htmlFor="admin-email" className="block font-heading text-[11px] tracking-[0.14em] text-[var(--color-metallic)]">
-                ADMIN EMAIL
+                {at.gate.emailLabel}
               </label>
               <input
                 id="admin-email"
@@ -251,7 +290,7 @@ export function AdminGate({
 
             <div>
               <label htmlFor="admin-password" className="block font-heading text-[11px] tracking-[0.14em] text-[var(--color-metallic)]">
-                PASSWORD
+                {at.gate.passwordLabel}
               </label>
               <input
                 id="admin-password"
@@ -268,11 +307,11 @@ export function AdminGate({
 
           <div className="mt-6 space-y-3">
             <Button type="submit" variant="primary" size="md" className="w-full">
-              SIGN IN TO ADMIN
+              {at.gate.signInButton}
             </Button>
             <div className="text-center">
               <Link to="/" className="text-xs text-[var(--color-text-secondary)] hover:text-white">
-                ← Back to Storefront
+                {at.gate.backToStorefront}
               </Link>
             </div>
           </div>
@@ -281,5 +320,5 @@ export function AdminGate({
     );
   }
 
-  return <>{children(authState, verifyAdminSession, handleSignOut)}</>;
+  return <>{children(authState, () => verifyAdminSession(false), handleSignOut)}</>;
 }

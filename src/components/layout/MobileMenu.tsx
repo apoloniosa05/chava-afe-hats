@@ -127,17 +127,34 @@ export function MobileMenu({ isOpen, onClose, onSelectNav, returnFocusRef }: Mob
                         ease: [0.22, 1, 0.36, 1],
                       }}
                     >
-                      <a
-                        href={item.href}
-                        onClick={(e) => handleLinkClick(item, e)}
-                        className="group flex items-center justify-between py-4 font-display text-3xl tracking-tight text-[var(--color-text-primary)] transition-colors hover:text-[var(--color-primary)]"
-                      >
-                        <span>{t.nav[item.labelKey]}</span>
-                        <ArrowUpRight
-                          className="h-5 w-5 text-[var(--color-metallic)] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--color-primary)]"
-                          strokeWidth={1.75}
-                        />
-                      </a>
+                      {item.href.startsWith('/#') ? (
+                        <a
+                          href={item.href}
+                          onClick={(e) => handleLinkClick(item, e)}
+                          className="group flex items-center justify-between py-4 font-display text-3xl tracking-tight text-[var(--color-text-primary)] transition-colors hover:text-[var(--color-primary)]"
+                        >
+                          <span>{t.nav[item.labelKey]}</span>
+                          <ArrowUpRight
+                            className="h-5 w-5 text-[var(--color-metallic)] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--color-primary)]"
+                            strokeWidth={1.75}
+                          />
+                        </a>
+                      ) : (
+                        <Link
+                          to={item.href}
+                          onClick={() => {
+                            onSelectNav?.(item);
+                            onClose();
+                          }}
+                          className="group flex items-center justify-between py-4 font-display text-3xl tracking-tight text-[var(--color-text-primary)] transition-colors hover:text-[var(--color-primary)]"
+                        >
+                          <span>{t.nav[item.labelKey]}</span>
+                          <ArrowUpRight
+                            className="h-5 w-5 text-[var(--color-metallic)] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--color-primary)]"
+                            strokeWidth={1.75}
+                          />
+                        </Link>
+                      )}
                     </motion.li>
                   ))}
                   <li>
