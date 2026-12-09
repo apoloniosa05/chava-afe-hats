@@ -6,6 +6,7 @@ import { useLanguage } from '@/context/LanguageContext';
 import { ADMIN_TRANSLATIONS } from '@/i18n/adminTranslations';
 import { formatCents } from '@/lib/formatCurrency';
 import { Button } from '@/components/ui/Button';
+import { LogoLockup } from '@/components/ui/Logo';
 
 interface AdminOrder {
   id: string;
@@ -312,7 +313,24 @@ export function OrdersTab({ role }: { role: 'owner' | 'admin' | 'fulfillment' })
             </div>
           ) : (
             <div className="space-y-6 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-surface)] p-6 print:border-0 print:bg-white print:text-black">
-              <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--color-border)] pb-4">
+              <div className="hidden print:flex items-center justify-between gap-4 border-b-2 border-black pb-4">
+                <div className="inline-flex items-center gap-4 rounded-[2px] bg-[#0B0B0D] px-4 py-2.5 text-white [print-color-adjust:exact] [-webkit-print-color-adjust:exact]">
+                  <LogoLockup size="lg" />
+                  <div>
+                    <p className="font-display text-xl tracking-wide text-white">
+                      CHAVA HATS × AFE HATS
+                    </p>
+                    <p className="text-[11px] tracking-[0.06em] text-[#C8CCD4]">
+                      {at.orders.packingSlipSlogan}
+                    </p>
+                  </div>
+                </div>
+                <span className="text-right font-heading text-sm font-semibold uppercase tracking-[0.2em] text-black">
+                  {at.orders.packingSlipTitle}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--color-border)] pb-4 print:border-black/20">
                 <div>
                   <h3 className="font-display text-3xl">{selected.order_number}</h3>
                   <p className="text-xs text-[var(--color-text-secondary)]">
