@@ -1,13 +1,16 @@
 import { motion } from 'motion/react';
 import { ASSETS } from '@/config/assets';
+import { useLanguage } from '@/context/LanguageContext';
 import { Container } from '@/components/ui/Container';
 import { SectionHeading } from '@/components/ui/SectionHeading';
 
 export function BrandStory() {
+  const { t } = useLanguage();
+
   return (
     <section
       id="historia"
-      aria-label="Historia de las marcas"
+      aria-label={t.brandStory.sectionAria}
       className="relative overflow-hidden bg-[var(--color-background)] py-20 sm:py-24 lg:py-32"
     >
       {/* Subtle Ambient Cobalt Glow */}
@@ -27,23 +30,21 @@ export function BrandStory() {
             className="lg:col-span-6"
           >
             <SectionHeading
-              eyebrow="LA HISTORIA DETRÁS"
-              title="MÁS QUE"
-              accentWord="DOS MARCAS."
+              eyebrow={t.brandStory.eyebrow}
+              title={t.brandStory.title}
+              accentWord={t.brandStory.accentWord}
             />
 
             <p className="mt-6 max-w-xl font-body text-base leading-relaxed text-[var(--color-text-primary)]/85 sm:text-lg">
-              “Dos identidades diferentes, una pasión compartida. CHAVA HATS y AFE HATS se unen para
-              representar algo más que el estilo: la autenticidad, la amistad y la libertad de ser
-              uno mismo”.
+              {t.brandStory.body}
             </p>
 
             {/* Protagonist Statement */}
             <div className="mt-8 border-l-2 border-[var(--color-primary)] pl-5 sm:mt-10 sm:pl-6">
               <p className="font-display text-3xl leading-[0.95] tracking-[-0.015em] text-[var(--color-text-primary)] sm:text-4xl">
-                <span className="block">DOS MARCAS.</span>
-                <span className="block">DOS AMIGOS.</span>
-                <span className="block text-[var(--color-primary)]">UNA FAMILIA.</span>
+                <span className="block">{t.brandStory.statement1}</span>
+                <span className="block">{t.brandStory.statement2}</span>
+                <span className="block text-[var(--color-primary)]">{t.brandStory.statement3}</span>
               </p>
             </div>
           </motion.div>
@@ -67,7 +68,7 @@ export function BrandStory() {
                 <div className="flex flex-col items-center">
                   <img
                     src={ASSETS.logos.chava}
-                    alt="Emblema oficial CHAVA HATS"
+                    alt={t.brandStory.chavaLogoAlt}
                     width={1254}
                     height={1254}
                     loading="lazy"
@@ -89,7 +90,7 @@ export function BrandStory() {
                 <div className="flex flex-col items-center">
                   <img
                     src={ASSETS.logos.afe}
-                    alt="Emblema oficial AFE HATS"
+                    alt={t.brandStory.afeLogoAlt}
                     width={1254}
                     height={1254}
                     loading="lazy"

@@ -28,7 +28,6 @@ test.describe('Customer Pages, Checkout Validation & Admin Security', () => {
     await page.goto('/checkout');
     await expect(page.getByRole('heading', { level: 1 })).toContainText('SECURE CHECKOUT.');
 
-    // Try submitting empty form
     await page.getByRole('button', { name: /PAY SECURELY WITH STRIPE/i }).click();
     await expect(page.getByText('First name is required.')).toBeVisible();
     await expect(page.getByText('Enter a valid email address.')).toBeVisible();
@@ -43,11 +42,10 @@ test.describe('Customer Pages, Checkout Validation & Admin Security', () => {
     expect(overflow).toBe(false);
   });
 
-  test('renders Track Order, Contact Us, Policies, FAQ, Payment Failed, and Admin Gate without horizontal overflow', async ({
+  test('renders Contact Us, Policies, FAQ, Payment Failed, Account, and Admin Gate without horizontal overflow', async ({
     page,
   }) => {
     const routes = [
-      ['/track-order', 'TRACK YOUR ORDER.'],
       ['/contact', 'CONTACT US.'],
       ['/faq', 'Frequently Asked Questions'],
       ['/policies/shipping', 'Shipping Policy'],
@@ -67,7 +65,6 @@ test.describe('Customer Pages, Checkout Validation & Admin Security', () => {
       expect(overflow, `Horizontal overflow on ${url}`).toBe(false);
     }
 
-    // Verify /admin requires authentication and sets noindex
     await page.goto('/admin');
     const robotsContent = await page.locator('meta[name="robots"]').last().getAttribute('content');
     expect(robotsContent).toContain('noindex');

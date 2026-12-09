@@ -1,6 +1,12 @@
-export function formatPrice(price: number | null, currency: 'MXN' | 'USD' = 'USD'): string {
+import type { Language } from '@/i18n/translations';
+
+export function formatPrice(
+  price: number | null,
+  currency: 'MXN' | 'USD' = 'USD',
+  language: Language = 'en'
+): string {
   if (price === null) {
-    return 'Precio por confirmar';
+    return language === 'es' ? 'Precio por confirmar' : 'Price TBD';
   }
 
   return new Intl.NumberFormat('en-US', {

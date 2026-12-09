@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import { CheckCircle2, Clock, Copy, PackageCheck } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { CheckCircle2, Clock } from 'lucide-react';
 import { StorefrontLayout } from '@/components/layout/StorefrontLayout';
 import { Container } from '@/components/ui/Container';
 import { Button } from '@/components/ui/Button';
 import { useCart } from '@/hooks/useCart';
-import { useToast } from '@/context/ToastContext';
+import { useLanguage } from '@/context/LanguageContext';
 import { formatCents } from '@/lib/formatCurrency';
 import { lookupGuestOrder } from '@/services/checkout';
 import type { GuestOrderDetails } from '@/types/ecommerce';
@@ -17,16 +17,19 @@ export function OrderConfirmationPage() {
   const sessionId = params.get('session_id') ?? '';
 
   const { clearCart } = useCart();
-  const { showToast } = useToast();
+  const { t } = useLanguage();
 
   const [order, setOrder] = useState<GuestOrderDetails | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    document.title = 'Order Confirmation — CHAVA HATS × AFE HATS';
+    document.title = t.confirmation.pageTitle;
+  }, [t.confirmation.pageTitle]);
+
+  useEffect(() => {
     if (!orderNumber && !sessionId) {
-      setError('Missing order confirmation details.');
+      setError(t.confirmation.unavailableDesc);
       setLoading(false);
       return;
     }
@@ -49,7 +52,7 @@ export function OrderConfirmationPage() {
         }
       } catch (err) {
         if (cancelled) return;
-        setError(err instanceof Error ? err.message : 'Unable to verify order.');
+        setError(err instanceof Error ? err.message : t.confirmation.unavailableDesc);
         setLoading(false);
       }
     };
@@ -58,17 +61,7 @@ export function OrderConfirmationPage() {
     return () => {
       cancelled = true;
     };
-  }, [orderNumber, token, sessionId, clearCart]);
-
-  const trackingUrl = order
-    ? `${window.location.origin}/track-order?order=${encodeURIComponent(order.orderNumber)}&token=${encodeURIComponent(token)}`
-    : '';
-
-  const handleCopyLink = async () => {
-    if (!trackingUrl) return;
-    await navigator.clipboard.writeText(trackingUrl);
-    showToast({ type: 'success', title: 'LINK COPIED', description: 'Tracking link copied.' });
-  };
+  }, [orderNumber, token, sessionId, clearCart, t.confirmation.unavailableDesc]);
 
   return (
     <StorefrontLayout>
@@ -77,23 +70,23 @@ export function OrderConfirmationPage() {
           {loading ? (
             <div className="rounded-[2px] border border-[var(--color-border)] bg-[var(--color-surface)] p-10 text-center">
               <p className="font-heading text-xs tracking-[0.18em] text-[var(--color-metallic)]">
-                VERIFYING PAYMENT WITH SERVER...
+                {t.confirmation.verifying}
               </p>
             </div>
           ) : error || !order ? (
             <div className="rounded-[2px] border border-[var(--color-border)] bg-[var(--color-surface)] p-10 text-center">
               <h1 className="font-display text-3xl text-[var(--color-text-primary)]">
-                ORDER VERIFICATION UNAVAILABLE
+                {t.confirmation.unavailableTitle}
               </h1>
               <p className="mt-2 text-sm text-[var(--color-text-secondary)]">
-                {error || 'We could not locate this order.'}
+                {error || t.confirmation.unavailableDesc}
               </p>
               <div className="mt-6 flex justify-center gap-3">
-                <Button href="/track-order" variant="primary" size="md">
-                  TRACK ORDER
+                <Button href="/" variant="primary" size="md">
+                  {t.confirmation.returnHome}
                 </Button>
-                <Button href="/" variant="secondary" size="md">
-                  RETURN HOME
+                <Button href="/contact" variant="secondary" size="md">
+                  {t.confirmation.contactSupport}
                 </Button>
               </div>
             </div>
@@ -108,25 +101,26 @@ export function OrderConfirmationPage() {
                 <div>
                   <span className="font-heading text-xs font-semibold tracking-[0.2em] text-[var(--color-primary)]">
                     {order.paymentStatus === 'paid'
-                      ? 'PAYMENT VERIFIED BY STRIPE'
-                      : 'AWAITING PAYMENT CONFIRMATION'}
+                      ? t.confirmation.paidBadge
+                      : t.confirmation.pendingBadge}
                   </span>
                   <h1 className="mt-1 font-display text-4xl tracking-tight text-[var(--color-text-primary)]">
                     {order.paymentStatus === 'paid'
-                      ? `THANK YOU, ${order.customerFirstName}.`
-                      : 'PROCESSING YOUR ORDER.'}
+                      ? t.confirmation.thankYou(order.customerFirstName)
+                      : t.confirmation.processing}
                   </h1>
                   <p className="mt-2 text-sm text-[var(--color-text-secondary)]">
-                    Order Number:{' '}
+                    {t.confirmation.orderNum}:{' '}
                     <strong className="text-[var(--color-text-primary)]">{order.orderNumber}</strong>
-                    {' · '}Payment Status:{' '}
+                    {' · '}
+                    {t.confirmation.payStatus}:{' '}
                     <strong className="uppercase text-[var(--color-text-primary)]">
                       {order.paymentStatus}
                     </strong>
                   </p>
                   {order.paymentStatus === 'pending' && (
                     <p className="mt-2 text-xs text-[var(--color-metallic)]">
-                      Orders are only confirmed after Stripe webhook verification. This page refreshes automatically.
+                      {t.confirmation.pendingNote}
                     </p>
                   )}
                 </div>
@@ -148,8 +142,8 @@ export function OrderConfirmationPage() {
                         {item.productName}
                       </p>
                       <p className="text-xs text-[var(--color-text-secondary)]">
-                        {item.variantName ? `${item.variantName} · ` : ''}SKU: {item.sku} · Qty:{' '}
-                        {item.quantity}
+                        {item.variantName ? `${item.variantName} · ` : ''}SKU: {item.sku} ·{' '}
+                        {t.checkout.qty}: {item.quantity}
                       </p>
                     </div>
                     <div className="text-sm font-semibold">{formatCents(item.lineTotalCents)}</div>
@@ -160,25 +154,29 @@ export function OrderConfirmationPage() {
               {/* Totals */}
               <div className="mt-4 space-y-2 border-t border-[var(--color-border)] pt-4 text-sm">
                 <div className="flex justify-between text-[var(--color-metallic)]">
-                  <span>Subtotal</span>
+                  <span>{t.confirmation.subtotal}</span>
                   <span>{formatCents(order.subtotalCents)}</span>
                 </div>
                 {order.discountCents > 0 && (
                   <div className="flex justify-between text-[var(--color-primary-hover)]">
-                    <span>Discount ({order.discountCode})</span>
+                    <span>{t.confirmation.discount(order.discountCode ?? '')}</span>
                     <span>-{formatCents(order.discountCents)}</span>
                   </div>
                 )}
                 <div className="flex justify-between text-[var(--color-metallic)]">
-                  <span>Shipping ({order.shippingRuleName || 'Manual U.S. Shipping'})</span>
-                  <span>{order.shippingCents === 0 ? 'FREE' : formatCents(order.shippingCents)}</span>
+                  <span>{t.confirmation.shipping(order.shippingRuleName || 'U.S. Shipping')}</span>
+                  <span>
+                    {order.shippingCents === 0
+                      ? t.checkout.free
+                      : formatCents(order.shippingCents)}
+                  </span>
                 </div>
                 <div className="flex justify-between text-[var(--color-metallic)]">
-                  <span>Sales Tax</span>
+                  <span>{t.confirmation.salesTax}</span>
                   <span>{formatCents(order.taxCents)}</span>
                 </div>
                 <div className="flex justify-between border-t border-[var(--color-border)] pt-3 text-base font-semibold">
-                  <span>Total</span>
+                  <span>{t.confirmation.total}</span>
                   <span>{formatCents(order.totalCents)}</span>
                 </div>
               </div>
@@ -187,7 +185,7 @@ export function OrderConfirmationPage() {
               <div className="mt-6 grid grid-cols-1 gap-4 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] p-4 sm:grid-cols-2">
                 <div className="text-xs leading-relaxed text-[var(--color-metallic)]">
                   <p className="font-heading text-[11px] tracking-[0.16em] text-[var(--color-text-secondary)]">
-                    SHIPPING TO
+                    {t.confirmation.shippingTo}
                   </p>
                   <p className="mt-1 font-semibold text-[var(--color-text-primary)]">
                     {order.shippingAddress.firstName} {order.shippingAddress.lastName}
@@ -200,31 +198,22 @@ export function OrderConfirmationPage() {
                     {order.shippingAddress.city}, {order.shippingAddress.state}{' '}
                     {order.shippingAddress.zipCode}
                   </p>
-                  <p>United States</p>
+                  <p>{t.checkout.countryValue}</p>
                 </div>
 
                 <div className="flex flex-col justify-between gap-3">
                   {order.estimatedDeliveryText && (
                     <p className="text-xs text-[var(--color-text-secondary)]">
-                      Estimated Delivery: {order.estimatedDeliveryText}
+                      {t.confirmation.estDelivery}: {order.estimatedDeliveryText}
                     </p>
                   )}
                   <div className="flex flex-wrap gap-2">
-                    <Link
-                      to={`/track-order?order=${encodeURIComponent(order.orderNumber)}&token=${encodeURIComponent(token)}`}
-                      className="inline-flex items-center gap-2 rounded-[2px] bg-[var(--color-primary)] px-4 py-2 font-heading text-xs font-semibold tracking-[0.14em] text-white"
-                    >
-                      <PackageCheck className="h-4 w-4" />
-                      <span>TRACK ORDER</span>
-                    </Link>
-                    <button
-                      type="button"
-                      onClick={handleCopyLink}
-                      className="inline-flex items-center gap-1.5 rounded-[2px] border border-[var(--color-border)] px-3 py-2 font-heading text-xs tracking-[0.12em] text-[var(--color-metallic)] hover:border-white cursor-pointer"
-                    >
-                      <Copy className="h-3.5 w-3.5" />
-                      <span>COPY LINK</span>
-                    </button>
+                    <Button href="/" variant="primary" size="sm">
+                      {t.confirmation.continueShopping}
+                    </Button>
+                    <Button href="/contact" variant="secondary" size="sm">
+                      {t.confirmation.contactSupport}
+                    </Button>
                   </div>
                 </div>
               </div>

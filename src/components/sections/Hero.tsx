@@ -1,14 +1,17 @@
 import { motion } from 'motion/react';
 import { ArrowRight, ChevronDown } from 'lucide-react';
 import { ASSETS } from '@/config/assets';
+import { useLanguage } from '@/context/LanguageContext';
 import { Container } from '@/components/ui/Container';
 import { Button } from '@/components/ui/Button';
 
 export function Hero() {
+  const { t } = useLanguage();
+
   return (
     <section
       id="inicio"
-      aria-label="Presentación principal CHAVA HATS × AFE HATS"
+      aria-label={t.hero.sectionAria}
       className="relative flex min-h-[78svh] w-full items-start overflow-hidden bg-[var(--color-background)] sm:min-h-[82svh] md:min-h-[85svh] lg:min-h-[82svh] lg:max-h-[860px] lg:items-center"
     >
       {/* Responsive Art-Directed Photography (No lazy load for LCP) */}
@@ -16,7 +19,7 @@ export function Hero() {
         <source media="(min-width: 768px)" srcSet={ASSETS.hero.desktop} />
         <img
           src={ASSETS.hero.mobile}
-          alt="Gorras CHAVA HATS y AFE HATS sobre bloque de concreto oscuro con iluminación roja carmesí"
+          alt={t.hero.imageAlt}
           width={1916}
           height={821}
           loading="eager"
@@ -67,10 +70,10 @@ export function Hero() {
             transition={{ duration: 0.55, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
             className="font-display text-[clamp(2.35rem,8vw,4.85rem)] leading-[0.92] tracking-[-0.02em] text-[var(--color-text-primary)]"
           >
-            <span className="block">DOS MARCAS,</span>
-            <span className="block">DOS AMIGOS,</span>
+            <span className="block">{t.hero.line1}</span>
+            <span className="block">{t.hero.line2}</span>
             <span className="mt-1 block text-[var(--color-primary)] drop-shadow-[0_2px_18px_rgba(30,94,255,0.38)]">
-              UNA FAMILIA.
+              {t.hero.line3}
             </span>
           </motion.h1>
 
@@ -81,7 +84,7 @@ export function Hero() {
             transition={{ duration: 0.5, delay: 0.16, ease: [0.22, 1, 0.36, 1] }}
             className="mt-3 max-w-[360px] font-body text-[13px] leading-relaxed text-[var(--color-text-primary)]/85 sm:mt-4 sm:max-w-[440px] sm:text-base lg:mt-5 lg:text-[17px]"
           >
-            “Más que una gorra. Una forma de representar quién eres”.
+            {t.hero.subtitle}
           </motion.p>
 
           {/* Action Buttons */}
@@ -97,7 +100,7 @@ export function Hero() {
               size="sm"
               className="gap-1.5 px-3.5 py-2.5 text-[11px] tracking-[0.09em] sm:gap-2.5 sm:px-7 sm:py-3.5 sm:text-xs sm:tracking-[0.14em] lg:px-8 lg:py-4 lg:text-sm"
             >
-              <span>EXPLORAR COLECCIÓN</span>
+              <span>{t.hero.ctaExplore}</span>
               <ArrowRight
                 className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-1 sm:h-4 sm:w-4"
                 strokeWidth={2}
@@ -110,7 +113,7 @@ export function Hero() {
               size="sm"
               className="px-3.5 py-2.5 text-[11px] tracking-[0.09em] sm:px-7 sm:py-3.5 sm:text-xs sm:tracking-[0.14em] lg:px-8 lg:py-4 lg:text-sm"
             >
-              <span>NUESTRA HISTORIA</span>
+              <span>{t.hero.ctaStory}</span>
             </Button>
           </motion.div>
         </div>
@@ -119,7 +122,7 @@ export function Hero() {
       {/* Subtle Scroll Indicator (Desktop) */}
       <motion.a
         href="#marquee"
-        aria-label="Desplazar hacia abajo"
+        aria-label={t.hero.scrollAria}
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ delay: 0.6, duration: 0.6 }}

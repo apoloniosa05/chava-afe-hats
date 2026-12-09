@@ -1,19 +1,8 @@
 import type { BrandId } from '@/types/product';
+import { useLanguage } from '@/context/LanguageContext';
 import { cn } from '@/lib/utils';
 
 export type BrandFilter = 'all' | BrandId;
-
-interface FilterOption {
-  id: BrandFilter;
-  label: string;
-}
-
-const FILTER_OPTIONS: FilterOption[] = [
-  { id: 'all', label: 'Todos' },
-  { id: 'chava', label: 'CHAVA HATS' },
-  { id: 'afe', label: 'AFE HATS' },
-  { id: 'collaboration', label: 'Colaboración' },
-];
 
 interface ProductFiltersProps {
   activeFilter: BrandFilter;
@@ -21,13 +10,22 @@ interface ProductFiltersProps {
 }
 
 export function ProductFilters({ activeFilter, onChange }: ProductFiltersProps) {
+  const { t } = useLanguage();
+
+  const filterOptions: Array<{ id: BrandFilter; label: string }> = [
+    { id: 'all', label: t.featured.filterAll },
+    { id: 'chava', label: t.featured.filterChava },
+    { id: 'afe', label: t.featured.filterAfe },
+    { id: 'collaboration', label: t.featured.filterCollab },
+  ];
+
   return (
     <div
       role="group"
-      aria-label="Filtrar productos por marca"
+      aria-label={t.featured.filtersAria}
       className="flex flex-wrap items-center gap-2"
     >
-      {FILTER_OPTIONS.map((option) => {
+      {filterOptions.map((option) => {
         const isActive = activeFilter === option.id;
         return (
           <button

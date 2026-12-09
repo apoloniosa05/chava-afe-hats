@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { fetchCatalogPage } from '@/services/catalog';
+import { useLanguage } from '@/context/LanguageContext';
 import type { Product } from '@/types/product';
 import { Container } from '@/components/ui/Container';
 import { SectionHeading } from '@/components/ui/SectionHeading';
@@ -20,6 +21,7 @@ export function FeaturedProducts({
   onFilterChange,
   onQuickView,
 }: FeaturedProductsProps) {
+  const { t } = useLanguage();
   const [products, setProducts] = useState<Product[]>([]);
   const [total, setTotal] = useState(0);
   const [hasMore, setHasMore] = useState(false);
@@ -45,14 +47,14 @@ export function FeaturedProducts({
       })
       .catch((err: unknown) => {
         if (err instanceof DOMException && err.name === 'AbortError') return;
-        setError('No se pudo cargar el catálogo en este momento.');
+        setError(t.featured.loadError);
       })
       .finally(() => {
         if (!controller.signal.aborted) setIsLoading(false);
       });
 
     return () => controller.abort();
-  }, [activeFilter]);
+  }, [activeFilter, t.featured.loadError]);
 
   const handleLoadMore = async () => {
     if (isLoadingMore || !hasMore) return;
@@ -67,7 +69,7 @@ export function FeaturedProducts({
       setTotal(res.total);
       setHasMore(res.hasMore);
     } catch {
-      setError('No se pudieron cargar más piezas.');
+      setError(t.featured.loadMoreError);
     } finally {
       setIsLoadingMore(false);
     }
@@ -76,15 +78,15 @@ export function FeaturedProducts({
   return (
     <section
       id="productos"
-      aria-label="Piezas destacadas"
+      aria-label={t.featured.sectionAria}
       className="relative bg-[var(--color-background)] py-16 sm:py-20 lg:py-28"
     >
       <Container>
         <div className="mb-10 flex flex-col justify-between gap-6 border-b border-[var(--color-border)] pb-8 lg:mb-14 lg:flex-row lg:items-end">
           <SectionHeading
-            eyebrow="ENCUENTRA TU ESTILO"
-            title="PIEZAS"
-            accentWord="DESTACADAS."
+            eyebrow={t.featured.eyebrow}
+            title={t.featured.title}
+            accentWord={t.featured.accentWord}
           />
 
           <ProductFilters activeFilter={activeFilter} onChange={onFilterChange} />
@@ -108,7 +110,7 @@ export function FeaturedProducts({
               size="md"
               className="mt-4"
             >
-              REINTENTAR
+              {t.featured.retry}
             </Button>
           </div>
         ) : (
@@ -122,7 +124,7 @@ export function FeaturedProducts({
             {hasMore && (
               <div className="mt-12 flex flex-col items-center gap-3">
                 <p className="font-heading text-xs tracking-[0.16em] text-[var(--color-metallic)]">
-                  MOSTRANDO {products.length} DE {total} PIEZAS
+                  {t.featured.showing(products.length, total)}
                 </p>
                 <Button
                   type="button"
@@ -131,7 +133,7 @@ export function FeaturedProducts({
                   onClick={handleLoadMore}
                   disabled={isLoadingMore}
                 >
-                  {isLoadingMore ? 'CARGANDO...' : 'CARGAR MÁS PIEZAS'}
+                  {isLoadingMore ? t.featured.loading : t.featured.loadMore}
                 </Button>
               </div>
             )}

@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Search, X } from 'lucide-react';
 import { fetchFeaturedCatalog } from '@/services/catalog';
 import { useProductSearch } from '@/hooks/useProductSearch';
+import { useLanguage } from '@/context/LanguageContext';
 import { trapFocusOnKeyDown } from '@/lib/focusTrap';
 import type { BrandId, Product } from '@/types/product';
 import { SearchResult } from '@/components/ecommerce/SearchResult';
@@ -21,6 +22,7 @@ export function SearchDialog({
   onSelectProduct,
   onSelectBrandShortcut,
 }: SearchDialogProps) {
+  const { t } = useLanguage();
   const [query, setQuery] = useState('');
   const { results, hasQuery } = useProductSearch(query);
   const [featuredProducts, setFeaturedProducts] = useState<Product[]>([]);
@@ -91,7 +93,7 @@ export function SearchDialog({
           className="fixed inset-0 z-50 flex items-start justify-center p-4 pt-12 sm:p-6 sm:pt-20"
           role="dialog"
           aria-modal="true"
-          aria-label="Buscador de productos"
+          aria-label={t.search.dialogAria}
         >
           {/* Backdrop */}
           <motion.div
@@ -117,17 +119,17 @@ export function SearchDialog({
             <div className="flex items-center justify-between border-b border-[var(--color-border)] px-5 py-4 sm:px-6">
               <div>
                 <span className="font-heading text-[10px] font-semibold tracking-[0.22em] text-[var(--color-primary)]">
-                  CHAVA HATS × AFE HATS
+                  {t.search.eyebrow}
                 </span>
                 <h2 className="mt-0.5 font-display text-2xl tracking-tight text-[var(--color-text-primary)] sm:text-3xl">
-                  ENCUENTRA TU ESTILO.
+                  {t.search.title}
                 </h2>
               </div>
 
               <button
                 type="button"
                 onClick={onClose}
-                aria-label="Cerrar buscador"
+                aria-label={t.search.closeAria}
                 className="inline-flex h-10 w-10 items-center justify-center rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] text-[var(--color-text-primary)] transition-colors hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] cursor-pointer"
               >
                 <X className="h-5 w-5" strokeWidth={1.75} />
@@ -137,7 +139,7 @@ export function SearchDialog({
             {/* Search Input */}
             <div className="border-b border-[var(--color-border)] bg-[var(--color-background-secondary)] px-5 py-4 sm:px-6">
               <label htmlFor="store-search-input" className="sr-only">
-                Buscar productos, marcas o colecciones
+                {t.search.inputLabel}
               </label>
               <div className="relative flex items-center">
                 <Search
@@ -150,7 +152,7 @@ export function SearchDialog({
                   type="search"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Buscar productos, marcas o colecciones..."
+                  placeholder={t.search.placeholder}
                   className="min-h-[46px] w-full rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] py-2.5 pl-10 pr-10 font-body text-sm text-[var(--color-text-primary)] placeholder:text-[var(--color-text-secondary)]/70 transition-colors focus:border-[var(--color-primary)] focus:outline-none"
                 />
                 {query && (
@@ -160,7 +162,7 @@ export function SearchDialog({
                       setQuery('');
                       inputRef.current?.focus();
                     }}
-                    aria-label="Limpiar búsqueda"
+                    aria-label={t.search.clearAria}
                     className="absolute right-2.5 inline-flex h-7 w-7 items-center justify-center rounded-[2px] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] cursor-pointer"
                   >
                     <X className="h-4 w-4" strokeWidth={1.75} />
@@ -175,7 +177,7 @@ export function SearchDialog({
                 <div className="space-y-6">
                   <div>
                     <p className="font-heading text-[11px] font-semibold tracking-[0.18em] text-[var(--color-metallic)]">
-                      ACCESOS RÁPIDOS
+                      {t.search.quickAccess}
                     </p>
                     <div className="mt-3 flex flex-wrap gap-2">
                       <button
@@ -197,7 +199,7 @@ export function SearchDialog({
 
                   <div>
                     <p className="font-heading text-[11px] font-semibold tracking-[0.18em] text-[var(--color-metallic)]">
-                      PIEZAS DESTACADAS
+                      {t.search.featuredTitle}
                     </p>
                     <ul className="mt-3 space-y-2.5">
                       {featuredProducts.map((product) => (
@@ -213,7 +215,7 @@ export function SearchDialog({
               ) : results.length > 0 ? (
                 <div>
                   <p className="mb-3 font-heading text-[11px] font-semibold tracking-[0.18em] text-[var(--color-metallic)]">
-                    {results.length} {results.length === 1 ? 'RESULTADO' : 'RESULTADOS'}
+                    {t.search.resultsCount(results.length)}
                   </p>
                   <ul className="space-y-2.5">
                     {results.map((product) => (
@@ -228,10 +230,10 @@ export function SearchDialog({
               ) : (
                 <div className="flex flex-col items-center justify-center py-10 text-center">
                   <h3 className="font-display text-2xl tracking-tight text-[var(--color-text-primary)]">
-                    NO ENCONTRAMOS RESULTADOS.
+                    {t.search.noResultsTitle}
                   </h3>
                   <p className="mt-2 max-w-sm font-body text-sm text-[var(--color-text-secondary)]">
-                    “Prueba con otro término o explora nuestras colecciones”.
+                    {t.search.noResultsDesc}
                   </p>
                   <Button
                     type="button"
@@ -243,7 +245,7 @@ export function SearchDialog({
                     }}
                     className="mt-5"
                   >
-                    LIMPIAR BÚSQUEDA
+                    {t.search.clearSearch}
                   </Button>
                 </div>
               )}

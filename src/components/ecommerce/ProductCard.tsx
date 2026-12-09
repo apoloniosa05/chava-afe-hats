@@ -6,6 +6,7 @@ import { SITE_CONFIG } from '@/config/site';
 import { formatPrice } from '@/lib/formatCurrency';
 import { useCart } from '@/hooks/useCart';
 import { useToast } from '@/context/ToastContext';
+import { useLanguage } from '@/context/LanguageContext';
 import { cn } from '@/lib/utils';
 
 interface ProductCardProps {
@@ -18,6 +19,7 @@ export function ProductCard({ product, index, onQuickView }: ProductCardProps) {
   const [showAngleOnTouch, setShowAngleOnTouch] = useState(false);
   const { addItem, openCart } = useCart();
   const { showToast } = useToast();
+  const { language, t } = useLanguage();
 
   const frontImage = product.images.find((img) => img.view === 'front') ?? product.images[0];
   const angleImage = product.images.find((img) => img.view === 'angle');
@@ -43,7 +45,7 @@ export function ProductCard({ product, index, onQuickView }: ProductCardProps) {
     if (!result.ok) {
       showToast({
         type: 'warning',
-        title: 'NO DISPONIBLE',
+        title: t.product.unavailableTitle,
         description: result.reason,
       });
       return;
@@ -56,10 +58,10 @@ export function ProductCard({ product, index, onQuickView }: ProductCardProps) {
 
     showToast({
       type: 'success',
-      title: 'AGREGADO A TU BOLSA',
+      title: t.product.addedTitle,
       description: `${product.name} (${product.collection})`,
       action: {
-        label: 'VER BOLSA →',
+        label: t.product.viewBagToast,
         onClick: openCart,
       },
     });
@@ -118,15 +120,15 @@ export function ProductCard({ product, index, onQuickView }: ProductCardProps) {
 
             {isOutOfStock ? (
               <span className="rounded-[2px] border border-[var(--color-metallic)]/40 bg-[var(--color-background)]/90 px-2 py-0.5 font-heading text-[10px] font-semibold tracking-[0.16em] text-[var(--color-text-secondary)]">
-                SOLD OUT
+                {t.product.soldOut}
               </span>
             ) : isLowStock ? (
               <span className="rounded-[2px] border border-[var(--color-primary)] bg-[var(--color-background)]/90 px-2 py-0.5 font-heading text-[10px] font-semibold tracking-[0.16em] text-[var(--color-primary-hover)]">
-                ONLY {product.stock} LEFT
+                {t.product.onlyLeft(product.stock ?? 0)}
               </span>
             ) : hasSale ? (
               <span className="rounded-[2px] border border-[var(--color-primary)] bg-[var(--color-primary)] px-2 py-0.5 font-heading text-[10px] font-semibold tracking-[0.16em] text-[var(--color-text-primary)]">
-                SALE
+                {t.product.sale}
               </span>
             ) : null}
           </div>
@@ -137,12 +139,12 @@ export function ProductCard({ product, index, onQuickView }: ProductCardProps) {
               onClick={() => setShowAngleOnTouch((prev) => !prev)}
               aria-label={
                 showAngleOnTouch
-                  ? `Ver vista frontal de ${product.name}`
-                  : `Ver vista en ángulo de ${product.name}`
+                  ? t.product.frontViewAria(product.name)
+                  : t.product.angleViewAria(product.name)
               }
               aria-pressed={showAngleOnTouch}
               className="inline-flex h-8 w-8 items-center justify-center rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)]/85 text-[var(--color-text-primary)] backdrop-blur-sm transition-colors hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] cursor-pointer"
-              title={showAngleOnTouch ? 'Vista frontal' : 'Vista en ángulo'}
+              title={showAngleOnTouch ? t.product.frontTitle : t.product.angleTitle}
             >
               <RotateCw className="h-3.5 w-3.5" strokeWidth={1.75} />
             </button>
@@ -157,7 +159,7 @@ export function ProductCard({ product, index, onQuickView }: ProductCardProps) {
             className="inline-flex items-center gap-2 rounded-[2px] border border-[var(--color-metallic)]/40 bg-[var(--color-background)]/90 px-3.5 py-2 font-heading text-[11px] font-semibold tracking-[0.16em] text-[var(--color-text-primary)] backdrop-blur-sm transition-colors hover:border-[var(--color-primary)] hover:bg-[var(--color-primary)] cursor-pointer"
           >
             <Eye className="h-3.5 w-3.5" strokeWidth={1.75} />
-            <span>VISTA RÁPIDA</span>
+            <span>{t.product.quickView}</span>
           </button>
         </div>
       </div>
@@ -171,7 +173,7 @@ export function ProductCard({ product, index, onQuickView }: ProductCardProps) {
             </span>
             {product.isDemo && (
               <span className="font-body text-[11px] text-[var(--color-text-secondary)]/80">
-                Referencia
+                {t.product.reference}
               </span>
             )}
           </div>
@@ -191,15 +193,15 @@ export function ProductCard({ product, index, onQuickView }: ProductCardProps) {
               {hasSale ? (
                 <>
                   <span className="font-body text-xs font-semibold text-[var(--color-primary-hover)] sm:text-sm">
-                    {formatPrice(product.salePrice ?? null, product.currency)}
+                    {formatPrice(product.salePrice ?? null, product.currency, language)}
                   </span>
                   <span className="font-body text-[11px] text-[var(--color-text-secondary)] line-through">
-                    {formatPrice(product.price, product.currency)}
+                    {formatPrice(product.price, product.currency, language)}
                   </span>
                 </>
               ) : (
                 <span className="font-body text-xs font-medium text-[var(--color-metallic)] sm:text-sm">
-                  {formatPrice(product.price, product.currency)}
+                  {formatPrice(product.price, product.currency, language)}
                 </span>
               )}
             </div>
@@ -219,7 +221,7 @@ export function ProductCard({ product, index, onQuickView }: ProductCardProps) {
             )}
           >
             <ShoppingBag className="h-3.5 w-3.5" strokeWidth={1.85} />
-            <span>{isOutOfStock ? 'AGOTADO' : 'AGREGAR A LA BOLSA'}</span>
+            <span>{isOutOfStock ? t.product.soldOut : t.product.addToBag}</span>
           </button>
         </div>
       </div>

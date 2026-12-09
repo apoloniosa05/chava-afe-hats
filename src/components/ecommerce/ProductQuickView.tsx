@@ -4,6 +4,7 @@ import type { Product } from '@/types/product';
 import { formatPrice } from '@/lib/formatCurrency';
 import { useCart } from '@/hooks/useCart';
 import { useToast } from '@/context/ToastContext';
+import { useLanguage } from '@/context/LanguageContext';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { QuantitySelector } from '@/components/ecommerce/QuantitySelector';
@@ -22,6 +23,7 @@ export function ProductQuickView({ product, onClose }: ProductQuickViewProps) {
 
   const { addItem, openCart } = useCart();
   const { showToast } = useToast();
+  const { language, t } = useLanguage();
 
   useEffect(() => {
     const defaultVariant =
@@ -77,7 +79,7 @@ export function ProductQuickView({ product, onClose }: ProductQuickViewProps) {
     if (!result.ok) {
       showToast({
         type: 'warning',
-        title: 'NO DISPONIBLE',
+        title: t.product.unavailableTitle,
         description: result.reason,
       });
       return;
@@ -86,10 +88,10 @@ export function ProductQuickView({ product, onClose }: ProductQuickViewProps) {
     setJustAdded(true);
     showToast({
       type: 'success',
-      title: 'AGREGADO A TU BOLSA',
+      title: t.product.addedTitle,
       description: `${quantity} × ${product.name} (${product.collection})`,
       action: {
-        label: 'VER BOLSA →',
+        label: t.product.viewBagToast,
         onClick: () => {
           onClose();
           openCart();
@@ -109,7 +111,7 @@ export function ProductQuickView({ product, onClose }: ProductQuickViewProps) {
     <Modal
       isOpen={Boolean(product)}
       onClose={onClose}
-      ariaLabel={product ? `Vista rápida de ${product.name}` : 'Vista rápida de producto'}
+      ariaLabel={product ? `${t.product.quickView}: ${product.name}` : t.product.quickView}
     >
       {product && (
         <div className="grid grid-cols-1 md:grid-cols-12">
@@ -187,15 +189,15 @@ export function ProductQuickView({ product, onClose }: ProductQuickViewProps) {
                 {hasSale ? (
                   <>
                     <p className="font-heading text-lg font-semibold tracking-[0.06em] text-[var(--color-primary-hover)]">
-                      {formatPrice(product.salePrice ?? null, product.currency)}
+                      {formatPrice(product.salePrice ?? null, product.currency, language)}
                     </p>
                     <p className="font-body text-sm text-[var(--color-text-secondary)] line-through">
-                      {formatPrice(basePrice, product.currency)}
+                      {formatPrice(basePrice, product.currency, language)}
                     </p>
                   </>
                 ) : (
                   <p className="font-heading text-lg font-medium tracking-[0.06em] text-[var(--color-text-primary)]">
-                    {formatPrice(basePrice, product.currency)}
+                    {formatPrice(basePrice, product.currency, language)}
                   </p>
                 )}
               </div>
@@ -211,7 +213,7 @@ export function ProductQuickView({ product, onClose }: ProductQuickViewProps) {
               {product.variants.length > 0 && (
                 <div className="mt-5">
                   <p className="font-heading text-xs font-medium tracking-[0.16em] text-[var(--color-metallic)]">
-                    COLOR:{' '}
+                    {t.product.colorLabel}:{' '}
                     <span className="text-[var(--color-text-primary)]">
                       {selectedVariant?.colorName}
                     </span>
@@ -262,20 +264,20 @@ export function ProductQuickView({ product, onClose }: ProductQuickViewProps) {
                   )}
                 >
                   {isOutOfStock
-                    ? 'AGOTADO · SOLD OUT'
+                    ? t.product.soldOutDetail
                     : isLowStock
-                      ? `LOW STOCK · ONLY ${activeStock} LEFT`
-                      : `DISPONIBLE (${activeStock})`}
+                      ? t.product.lowStockCount(activeStock)
+                      : t.product.availableCount(activeStock)}
                 </p>
               )}
 
               {product.isDemo && (
                 <div className="mt-5 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background-secondary)] p-3.5">
                   <p className="font-heading text-[11px] font-medium tracking-[0.16em] text-[var(--color-metallic)]">
-                    MODO DEMOSTRACIÓN
+                    {t.product.demoTitle}
                   </p>
                   <p className="mt-1 font-body text-xs leading-relaxed text-[var(--color-text-secondary)]">
-                    Precio e inventario pendientes de confirmación comercial.
+                    {t.product.demoDesc}
                   </p>
                 </div>
               )}
@@ -284,7 +286,7 @@ export function ProductQuickView({ product, onClose }: ProductQuickViewProps) {
             <div className="mt-8 space-y-4">
               <div className="flex items-center justify-between gap-4">
                 <span className="font-heading text-xs font-medium tracking-[0.16em] text-[var(--color-metallic)]">
-                  CANTIDAD
+                  {t.product.quantity}
                 </span>
                 <QuantitySelector
                   quantity={quantity}
@@ -307,16 +309,16 @@ export function ProductQuickView({ product, onClose }: ProductQuickViewProps) {
                 className="w-full disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {isOutOfStock ? (
-                  <span>AGOTADO</span>
+                  <span>{t.product.soldOut}</span>
                 ) : justAdded ? (
                   <>
                     <Check className="h-4 w-4" strokeWidth={2} />
-                    <span>AGREGADO A LA BOLSA</span>
+                    <span>{t.product.addedToBag}</span>
                   </>
                 ) : (
                   <>
                     <ShoppingBag className="h-4 w-4" strokeWidth={1.85} />
-                    <span>AGREGAR A LA BOLSA</span>
+                    <span>{t.product.addToBag}</span>
                   </>
                 )}
               </Button>
@@ -329,7 +331,7 @@ export function ProductQuickView({ product, onClose }: ProductQuickViewProps) {
                   onClick={handleGoToBag}
                   className="w-full"
                 >
-                  <span>VER TU BOLSA</span>
+                  <span>{t.product.viewYourBag}</span>
                   <ArrowRight className="h-4 w-4" strokeWidth={1.85} />
                 </Button>
               )}

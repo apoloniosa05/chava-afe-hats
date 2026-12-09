@@ -1,12 +1,21 @@
+import type { Language } from '@/i18n/translations';
+
 export interface NewsletterResult {
   mode: 'demo' | 'live';
   message: string;
 }
 
-export async function subscribeNewsletter(email: string): Promise<NewsletterResult> {
+export async function subscribeNewsletter(
+  email: string,
+  language: Language = 'en'
+): Promise<NewsletterResult> {
   const normalized = email.trim().toLowerCase();
   if (!normalized) {
-    throw new Error('Ingresa un correo electrónico válido.');
+    throw new Error(
+      language === 'es'
+        ? 'Ingresa un correo electrónico válido.'
+        : 'Enter a valid email address.'
+    );
   }
 
   try {
@@ -17,13 +26,23 @@ export async function subscribeNewsletter(email: string): Promise<NewsletterResu
     });
 
     if (res.ok) {
-      const data = (await res.json()) as NewsletterResult;
-      return data;
+      return {
+        mode: 'live',
+        message:
+          language === 'es'
+            ? 'Suscripción confirmada para los próximos lanzamientos de CHAVA HATS × AFE HATS.'
+            : 'You are subscribed to CHAVA HATS × AFE HATS drop alerts.',
+      };
     }
 
     if (res.status !== 503) {
       const errData = (await res.json().catch(() => ({}))) as { error?: string };
-      throw new Error(errData.error || 'No se pudo completar la suscripción.');
+      throw new Error(
+        errData.error ||
+          (language === 'es'
+            ? 'No se pudo completar la suscripción.'
+            : 'Could not complete your subscription.')
+      );
     }
   } catch (err) {
     if (err instanceof Error && !err.message.includes('Failed to fetch')) {
@@ -34,6 +53,8 @@ export async function subscribeNewsletter(email: string): Promise<NewsletterResu
   return {
     mode: 'demo',
     message:
-      'Modo demostración activo: configura Supabase en el servidor para almacenar suscriptores reales.',
+      language === 'es'
+        ? 'Modo demostración activo: configura Supabase en el servidor para guardar suscriptores reales.'
+        : 'Demo mode active: configure Supabase on the server to store real subscribers.',
   };
 }

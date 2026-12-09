@@ -1,11 +1,12 @@
 export interface NavItem {
-  label: string;
+  labelKey: 'home' | 'collections' | 'chava' | 'afe' | 'about' | 'products' | 'account';
   href: string;
   filterBrand?: 'all' | 'chava' | 'afe' | 'collaboration';
 }
 
 export interface ConfigurableLink {
-  label: string;
+  labelKey?: 'faq' | 'contact' | 'shippingPolicy' | 'returnsPolicy' | 'privacyPolicy' | 'termsPolicy';
+  label?: string;
   href: string | null;
 }
 
@@ -14,8 +15,6 @@ const isLiveMode = import.meta.env.VITE_COMMERCE_MODE?.trim().toLowerCase() === 
 export const SITE_CONFIG = {
   name: 'CHAVA HATS × AFE HATS',
   slogan: 'Dos marcas, dos amigos, una familia',
-  description:
-    'Descubre CHAVA HATS × AFE HATS, una colaboración que une identidad, autenticidad y estilo urbano.',
   locale: 'en-US',
   currency: 'USD' as const,
   commerceMode: (isLiveMode ? 'live' : 'demo') as 'demo' | 'live',
@@ -28,30 +27,27 @@ export const SITE_CONFIG = {
   },
   domain: import.meta.env.VITE_SITE_URL?.trim() || null,
   announcement: {
-    text: 'CHAVA HATS × AFE HATS — LA COLABORACIÓN · U.S. STORE',
     enabled: true,
   },
   navigation: [
-    { label: 'Inicio', href: '/#inicio' },
-    { label: 'Colecciones', href: '/#colecciones' },
-    { label: 'CHAVA HATS', href: '/#productos', filterBrand: 'chava' },
-    { label: 'AFE HATS', href: '/#productos', filterBrand: 'afe' },
-    { label: 'Nosotros', href: '/#historia' },
-    { label: 'Track Order', href: '/track-order' },
+    { labelKey: 'home', href: '/#inicio' },
+    { labelKey: 'collections', href: '/#colecciones' },
+    { labelKey: 'chava', href: '/#productos', filterBrand: 'chava' },
+    { labelKey: 'afe', href: '/#productos', filterBrand: 'afe' },
+    { labelKey: 'about', href: '/#historia' },
   ] satisfies NavItem[],
   footerNavigation: [
-    { label: 'Inicio', href: '/#inicio' },
-    { label: 'Productos', href: '/#productos' },
-    { label: 'Colecciones', href: '/#colecciones' },
-    { label: 'Nosotros', href: '/#historia' },
-    { label: 'My Account', href: '/account' },
+    { labelKey: 'home', href: '/#inicio' },
+    { labelKey: 'products', href: '/#productos' },
+    { labelKey: 'collections', href: '/#colecciones' },
+    { labelKey: 'about', href: '/#historia' },
+    { labelKey: 'account', href: '/account' },
   ] satisfies NavItem[],
   supportLinks: [
-    { label: 'Track Your Order', href: '/track-order' },
-    { label: 'FAQ', href: '/faq' },
-    { label: 'Contact Us', href: '/contact' },
-    { label: 'Shipping Policy', href: '/policies/shipping' },
-    { label: 'Return & Refund Policy', href: '/policies/returns' },
+    { labelKey: 'faq', href: '/faq' },
+    { labelKey: 'contact', href: '/contact' },
+    { labelKey: 'shippingPolicy', href: '/policies/shipping' },
+    { labelKey: 'returnsPolicy', href: '/policies/returns' },
   ] satisfies ConfigurableLink[],
   socialLinks: [
     { label: 'Instagram', href: null },
@@ -60,16 +56,7 @@ export const SITE_CONFIG = {
     { label: 'WhatsApp', href: null },
   ] satisfies ConfigurableLink[],
   legalLinks: [
-    { label: 'Privacy Policy', href: '/policies/privacy' },
-    { label: 'Terms & Conditions', href: '/policies/terms' },
+    { labelKey: 'privacyPolicy', href: '/policies/privacy' },
+    { labelKey: 'termsPolicy', href: '/policies/terms' },
   ] satisfies ConfigurableLink[],
-  marqueeItems: [
-    'CHAVA HATS × AFE HATS',
-    'DOS MARCAS',
-    'DOS AMIGOS',
-    'UNA FAMILIA',
-    'IDENTIDAD',
-    'AUTENTICIDAD',
-    'ESTILO',
-  ],
 } as const;

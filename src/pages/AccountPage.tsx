@@ -1,10 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
 import { LogOut, MapPin, Package, User as UserIcon } from 'lucide-react';
 import { StorefrontLayout } from '@/components/layout/StorefrontLayout';
 import { Container } from '@/components/ui/Container';
 import { Button } from '@/components/ui/Button';
 import { useToast } from '@/context/ToastContext';
+import { useLanguage } from '@/context/LanguageContext';
 import { formatCents } from '@/lib/formatCurrency';
 import { getSupabaseBrowserClient } from '@/lib/supabaseClient';
 import type { GuestOrderDetails } from '@/types/ecommerce';
@@ -14,6 +14,7 @@ type AuthMode = 'signin' | 'signup' | 'forgot';
 export function AccountPage() {
   const supabase = getSupabaseBrowserClient();
   const { showToast } = useToast();
+  const { language, t } = useLanguage();
 
   const [sessionToken, setSessionToken] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
@@ -26,7 +27,10 @@ export function AccountPage() {
   const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    document.title = 'My Account — CHAVA HATS × AFE HATS';
+    document.title = t.account.pageTitle;
+  }, [t.account.pageTitle]);
+
+  useEffect(() => {
     if (!supabase) {
       setLoading(false);
       return;
@@ -72,7 +76,7 @@ export function AccountPage() {
           redirectTo: `${window.location.origin}/account`,
         });
         if (error) throw error;
-        setMessage('Password reset instructions sent to your email.');
+        setMessage(t.account.resetSent);
         return;
       }
 
@@ -82,7 +86,7 @@ export function AccountPage() {
           password,
         });
         if (error) throw error;
-        setMessage('Account created. Check your email to confirm your address.');
+        setMessage(t.account.signupOk);
         return;
       }
 
@@ -91,7 +95,11 @@ export function AccountPage() {
         password,
       });
       if (error) throw error;
-      showToast({ type: 'success', title: 'SIGNED IN', description: 'Welcome back.' });
+      showToast({
+        type: 'success',
+        title: t.account.signedInToast,
+        description: t.account.welcomeBack,
+      });
     } catch (err) {
       setMessage(err instanceof Error ? err.message : 'Authentication error.');
     }
@@ -104,6 +112,8 @@ export function AccountPage() {
     setAddresses([]);
   };
 
+  const dateLocale = language === 'es' ? 'es-MX' : 'en-US';
+
   return (
     <StorefrontLayout>
       <section className="py-12 sm:py-16 lg:py-20">
@@ -111,10 +121,10 @@ export function AccountPage() {
           <div className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-[var(--color-border)] pb-6">
             <div>
               <span className="font-heading text-xs font-semibold tracking-[0.2em] text-[var(--color-primary)]">
-                CUSTOMER ACCOUNT (OPTIONAL)
+                {t.account.eyebrow}
               </span>
               <h1 className="mt-1 font-display text-4xl tracking-tight text-[var(--color-text-primary)] sm:text-5xl">
-                MY ACCOUNT.
+                {t.account.title}
               </h1>
             </div>
 
@@ -125,21 +135,17 @@ export function AccountPage() {
                 className="inline-flex items-center gap-2 rounded-[2px] border border-[var(--color-border)] px-4 py-2 font-heading text-xs tracking-[0.14em] text-[var(--color-metallic)] hover:border-[var(--color-primary)] hover:text-white cursor-pointer"
               >
                 <LogOut className="h-4 w-4" />
-                <span>SIGN OUT</span>
+                <span>{t.account.signOut}</span>
               </button>
             )}
           </div>
 
           {!supabase ? (
             <div className="rounded-[2px] border border-[var(--color-border)] bg-[var(--color-surface)] p-8 text-sm text-[var(--color-text-secondary)]">
-              Customer accounts require Supabase public environment variables (`VITE_SUPABASE_URL` &amp; `VITE_SUPABASE_PUBLISHABLE_KEY`). Guest checkout and{' '}
-              <Link to="/track-order" className="text-[var(--color-primary-hover)] underline">
-                Track Your Order
-              </Link>{' '}
-              do not require an account.
+              {t.account.notConfigured}
             </div>
           ) : loading ? (
-            <p className="text-sm text-[var(--color-text-secondary)]">Loading...</p>
+            <p className="text-sm text-[var(--color-text-secondary)]">{t.account.loading}</p>
           ) : !sessionToken ? (
             <div className="mx-auto max-w-md rounded-[2px] border border-[var(--color-border)] bg-[var(--color-surface)] p-6 sm:p-8">
               <div className="mb-6 flex gap-2 border-b border-[var(--color-border)] pb-4">
@@ -157,7 +163,7 @@ export function AccountPage() {
                         : 'text-[var(--color-metallic)] hover:text-white'
                     }`}
                   >
-                    {tab === 'signin' ? 'SIGN IN' : tab === 'signup' ? 'REGISTER' : 'RESET'}
+                    {t.account.tabs[tab]}
                   </button>
                 ))}
               </div>
@@ -165,7 +171,7 @@ export function AccountPage() {
               <form onSubmit={handleAuth} className="space-y-4">
                 <div>
                   <label htmlFor="acc-email" className="block font-heading text-[11px] tracking-[0.14em] text-[var(--color-metallic)]">
-                    EMAIL ADDRESS
+                    {t.account.email}
                   </label>
                   <input
                     id="acc-email"
@@ -180,7 +186,7 @@ export function AccountPage() {
                 {mode !== 'forgot' && (
                   <div>
                     <label htmlFor="acc-password" className="block font-heading text-[11px] tracking-[0.14em] text-[var(--color-metallic)]">
-                      PASSWORD
+                      {t.account.password}
                     </label>
                     <input
                       id="acc-password"
@@ -198,19 +204,15 @@ export function AccountPage() {
 
                 <Button type="submit" variant="primary" size="md" className="w-full">
                   {mode === 'signin'
-                    ? 'SIGN IN'
+                    ? t.account.submitSignin
                     : mode === 'signup'
-                      ? 'CREATE ACCOUNT'
-                      : 'SEND RESET LINK'}
+                      ? t.account.submitSignup
+                      : t.account.submitForgot}
                 </Button>
               </form>
 
               <p className="mt-5 border-t border-[var(--color-border)] pt-4 text-center text-xs text-[var(--color-text-secondary)]">
-                Shopping as a guest?{' '}
-                <Link to="/track-order" className="text-[var(--color-primary-hover)] underline">
-                  Track your order here
-                </Link>
-                .
+                {t.account.guestNote}
               </p>
             </div>
           ) : (
@@ -218,18 +220,18 @@ export function AccountPage() {
               <div className="flex items-center gap-3 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
                 <UserIcon className="h-5 w-5 text-[var(--color-primary)]" />
                 <span className="text-sm text-[var(--color-text-primary)]">
-                  Signed in as <strong>{userEmail}</strong>
+                  {t.account.signedInAs} <strong>{userEmail}</strong>
                 </span>
               </div>
 
               <div className="rounded-[2px] border border-[var(--color-border)] bg-[var(--color-surface)] p-6">
                 <h2 className="mb-4 flex items-center gap-2 font-heading text-sm font-semibold tracking-[0.18em] text-[var(--color-metallic)]">
                   <Package className="h-4 w-4 text-[var(--color-primary)]" />
-                  <span>ORDER HISTORY</span>
+                  <span>{t.account.orderHistory}</span>
                 </h2>
 
                 {orders.length === 0 ? (
-                  <p className="text-sm text-[var(--color-text-secondary)]">No orders linked to this account yet.</p>
+                  <p className="text-sm text-[var(--color-text-secondary)]">{t.account.noOrders}</p>
                 ) : (
                   <div className="space-y-3">
                     {orders.map((o) => (
@@ -238,20 +240,15 @@ export function AccountPage() {
                         className="flex flex-wrap items-center justify-between gap-3 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] p-4 text-sm"
                       >
                         <div>
-                          <p className="font-semibold text-[var(--color-text-primary)]">{o.orderNumber}</p>
+                          <p className="font-semibold text-[var(--color-text-primary)]">
+                            {o.orderNumber}
+                          </p>
                           <p className="text-xs text-[var(--color-text-secondary)]">
-                            {new Date(o.createdAt).toLocaleDateString('en-US')} · {o.orderStatus.toUpperCase()} · {o.paymentStatus.toUpperCase()}
+                            {new Date(o.createdAt).toLocaleDateString(dateLocale)} ·{' '}
+                            {o.orderStatus.toUpperCase()} · {o.paymentStatus.toUpperCase()}
                           </p>
                         </div>
-                        <div className="flex items-center gap-4">
-                          <span className="font-semibold">{formatCents(o.totalCents)}</span>
-                          <Link
-                            to={`/track-order?order=${encodeURIComponent(o.orderNumber)}`}
-                            className="font-heading text-xs tracking-[0.14em] text-[var(--color-primary-hover)] underline"
-                          >
-                            DETAILS
-                          </Link>
-                        </div>
+                        <span className="font-semibold">{formatCents(o.totalCents)}</span>
                       </div>
                     ))}
                   </div>
@@ -261,10 +258,10 @@ export function AccountPage() {
               <div className="rounded-[2px] border border-[var(--color-border)] bg-[var(--color-surface)] p-6">
                 <h2 className="mb-4 flex items-center gap-2 font-heading text-sm font-semibold tracking-[0.18em] text-[var(--color-metallic)]">
                   <MapPin className="h-4 w-4 text-[var(--color-primary)]" />
-                  <span>SAVED U.S. ADDRESSES</span>
+                  <span>{t.account.savedAddresses}</span>
                 </h2>
                 {addresses.length === 0 ? (
-                  <p className="text-sm text-[var(--color-text-secondary)]">No saved addresses yet.</p>
+                  <p className="text-sm text-[var(--color-text-secondary)]">{t.account.noAddresses}</p>
                 ) : (
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     {addresses.map((a) => (

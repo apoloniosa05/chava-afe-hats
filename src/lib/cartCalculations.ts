@@ -1,4 +1,5 @@
 import { formatPrice } from '@/lib/formatCurrency';
+import type { Language } from '@/i18n/translations';
 import type { CartItem } from '@/types/cart';
 import type { Product } from '@/types/product';
 
@@ -33,13 +34,14 @@ export function getEffectiveUnitPrice(item: {
 
 export function calculateCartSubtotal(
   items: CartItem[],
-  currency: 'MXN' | 'USD' = 'USD'
+  currency: 'MXN' | 'USD' = 'USD',
+  language: Language = 'en'
 ): CartSubtotalSummary {
   if (items.length === 0) {
     return {
       hasUnconfirmedPrices: false,
       subtotalCents: 0,
-      formattedSubtotal: formatPrice(0, currency),
+      formattedSubtotal: formatPrice(0, currency, language),
     };
   }
 
@@ -48,7 +50,7 @@ export function calculateCartSubtotal(
     return {
       hasUnconfirmedPrices: true,
       subtotalCents: null,
-      formattedSubtotal: 'Pendiente de confirmación',
+      formattedSubtotal: language === 'es' ? 'Pendiente de confirmación' : 'Pending confirmation',
     };
   }
 
@@ -61,7 +63,7 @@ export function calculateCartSubtotal(
   return {
     hasUnconfirmedPrices: false,
     subtotalCents,
-    formattedSubtotal: formatPrice(subtotalCents / 100, currency),
+    formattedSubtotal: formatPrice(subtotalCents / 100, currency, language),
   };
 }
 

@@ -1,12 +1,15 @@
 import { motion } from 'motion/react';
 import { ASSETS } from '@/config/assets';
+import { useLanguage } from '@/context/LanguageContext';
 import { Container } from '@/components/ui/Container';
 
 export function ProductDetails() {
+  const { t } = useLanguage();
+
   return (
     <section
       id="detalles"
-      aria-label="Detalles de bordado y confección"
+      aria-label={t.details.sectionAria}
       className="relative overflow-hidden border-y border-[var(--color-border)] bg-[var(--color-background)]"
     >
       {/* Panoramic Macro Showcase */}
@@ -19,7 +22,7 @@ export function ProductDetails() {
       >
         <img
           src={ASSETS.banners.productDetails}
-          alt="Detalle macro de bordado 3D metálico y costuras de las gorras CHAVA HATS y AFE HATS"
+          alt={t.details.imageAlt}
           width={1672}
           height={941}
           loading="lazy"
@@ -51,12 +54,13 @@ export function ProductDetails() {
                   </span>
                 </div>
                 <h2 className="font-display text-[clamp(2rem,4.5vw,3.75rem)] leading-[0.94] tracking-[-0.015em] text-[var(--color-text-primary)]">
-                  CARÁCTER EN <span className="text-[var(--color-primary)]">CADA DETALLE.</span>
+                  {t.details.titleStart}{' '}
+                  <span className="text-[var(--color-primary)]">{t.details.titleAccent}</span>
                 </h2>
               </div>
 
               <p className="font-body text-sm text-[var(--color-text-primary)]/85 sm:text-base lg:pb-1">
-                “Una identidad que se lleva puesta”.
+                {t.details.quote}
               </p>
             </motion.div>
           </Container>

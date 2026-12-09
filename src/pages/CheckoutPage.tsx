@@ -6,6 +6,7 @@ import { Container } from '@/components/ui/Container';
 import { Button } from '@/components/ui/Button';
 import { useCart } from '@/hooks/useCart';
 import { useToast } from '@/context/ToastContext';
+import { useLanguage } from '@/context/LanguageContext';
 import { formatCents } from '@/lib/formatCurrency';
 import { US_STATES, US_ZIP_REGEX } from '@/lib/usStates';
 import { getSupabaseBrowserClient } from '@/lib/supabaseClient';
@@ -30,6 +31,7 @@ const EMPTY_ADDRESS: UsAddressInput = {
 export function CheckoutPage() {
   const { items, discountCode, setDiscountCode, subtotal } = useCart();
   const { showToast } = useToast();
+  const { t } = useLanguage();
 
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -45,7 +47,7 @@ export function CheckoutPage() {
   const [isQuoting, setIsQuoting] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
-  const [storeBanner, setStoreBanner] = useState<string | null>(null);
+  const [bannerKey, setBannerKey] = useState<'noDb' | 'preLaunch' | 'noStripe' | 'noShipping' | null>(null);
   const [idempotencyKey] = useState(() =>
     typeof crypto !== 'undefined' && crypto.randomUUID
       ? crypto.randomUUID()
@@ -53,24 +55,21 @@ export function CheckoutPage() {
   );
 
   useEffect(() => {
-    document.title = 'Checkout — CHAVA HATS × AFE HATS';
+    document.title = t.checkout.pageTitle;
+  }, [t.checkout.pageTitle]);
+
+  useEffect(() => {
     fetchPublicStoreSettings().then((res) => {
       if (!res.configured) {
-        setStoreBanner(
-          'Backend database is not configured yet. Configure Supabase and Stripe environment variables to process live orders.'
-        );
+        setBannerKey('noDb');
       } else if (!res.settings?.commerce_live_enabled) {
-        setStoreBanner(
-          'Store checkout is currently in pre-launch mode. Enable live commerce in the Admin Panel once inventory, shipping rates, tax registrations, and policies are verified.'
-        );
+        setBannerKey('preLaunch');
       } else if (!res.stripeConfigured) {
-        setStoreBanner('Stripe payment keys are not configured on the server.');
+        setBannerKey('noStripe');
       } else if (!res.shippingConfigured) {
-        setStoreBanner(
-          'No manual shipping rates have been configured by the owner yet. Add at least one active shipping rule in Admin → Shipping.'
-        );
+        setBannerKey('noShipping');
       } else {
-        setStoreBanner(null);
+        setBannerKey(null);
       }
     });
   }, []);
@@ -114,39 +113,39 @@ export function CheckoutPage() {
 
   const validateForm = (): boolean => {
     const errors: Record<string, string> = {};
-    if (!shippingAddress.firstName.trim()) errors.firstName = 'First name is required.';
-    if (!shippingAddress.lastName.trim()) errors.lastName = 'Last name is required.';
+    if (!shippingAddress.firstName.trim()) errors.firstName = t.checkout.errors.firstName;
+    if (!shippingAddress.lastName.trim()) errors.lastName = t.checkout.errors.lastName;
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      errors.email = 'Enter a valid email address.';
+      errors.email = t.checkout.errors.email;
     }
     if (phone.replace(/\D/g, '').length < 7) {
-      errors.phone = 'Enter a valid U.S. phone number.';
+      errors.phone = t.checkout.errors.phone;
     }
     if (shippingAddress.streetAddress.trim().length < 3) {
-      errors.streetAddress = 'Street address is required.';
+      errors.streetAddress = t.checkout.errors.street;
     }
     if (shippingAddress.city.trim().length < 2) {
-      errors.city = 'City is required.';
+      errors.city = t.checkout.errors.city;
     }
     if (!shippingAddress.state) {
-      errors.state = 'State is required.';
+      errors.state = t.checkout.errors.state;
     }
     if (!US_ZIP_REGEX.test(shippingAddress.zipCode.trim())) {
-      errors.zipCode = 'Enter a valid U.S. ZIP code (12345 or 12345-6789).';
+      errors.zipCode = t.checkout.errors.zip;
     }
     if (!billingSameAsShipping) {
-      if (!billingAddress.firstName.trim()) errors.billingFirstName = 'Billing first name is required.';
-      if (!billingAddress.lastName.trim()) errors.billingLastName = 'Billing last name is required.';
+      if (!billingAddress.firstName.trim()) errors.billingFirstName = t.checkout.errors.billingFirst;
+      if (!billingAddress.lastName.trim()) errors.billingLastName = t.checkout.errors.billingLast;
       if (billingAddress.streetAddress.trim().length < 3) {
-        errors.billingStreet = 'Billing street address is required.';
+        errors.billingStreet = t.checkout.errors.billingStreet;
       }
-      if (billingAddress.city.trim().length < 2) errors.billingCity = 'Billing city is required.';
+      if (billingAddress.city.trim().length < 2) errors.billingCity = t.checkout.errors.billingCity;
       if (!US_ZIP_REGEX.test(billingAddress.zipCode.trim())) {
-        errors.billingZip = 'Enter a valid billing ZIP code.';
+        errors.billingZip = t.checkout.errors.billingZip;
       }
     }
     if (!policiesAccepted) {
-      errors.policies = 'You must accept the store policies before proceeding to payment.';
+      errors.policies = t.checkout.errors.policies;
     }
 
     setFormErrors(errors);
@@ -193,7 +192,7 @@ export function CheckoutPage() {
       const msg = err instanceof Error ? err.message : 'Unable to start payment session.';
       showToast({
         type: 'warning',
-        title: 'CHECKOUT BLOCKED',
+        title: t.checkout.blockedTitle,
         description: msg,
       });
     } finally {
@@ -211,6 +210,8 @@ export function CheckoutPage() {
     return Math.max(0, subtotalCents - discountCents) + (shippingCents ?? 0);
   }, [subtotalCents, discountCents, shippingCents]);
 
+  const storeBanner = bannerKey ? t.checkout.banners[bannerKey] : null;
+
   return (
     <StorefrontLayout>
       <section className="py-12 sm:py-16 lg:py-20">
@@ -218,10 +219,10 @@ export function CheckoutPage() {
           <div className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-[var(--color-border)] pb-6">
             <div>
               <span className="font-heading text-xs font-semibold tracking-[0.2em] text-[var(--color-primary)]">
-                U.S. GUEST CHECKOUT · USD
+                {t.checkout.eyebrow}
               </span>
               <h1 className="mt-1 font-display text-4xl tracking-tight text-[var(--color-text-primary)] sm:text-5xl">
-                SECURE CHECKOUT.
+                {t.checkout.title}
               </h1>
             </div>
 
@@ -230,7 +231,7 @@ export function CheckoutPage() {
               className="inline-flex items-center gap-2 font-heading text-xs font-medium tracking-[0.14em] text-[var(--color-metallic)] transition-colors hover:text-[var(--color-text-primary)]"
             >
               <ArrowLeft className="h-4 w-4" />
-              <span>BACK TO STORE</span>
+              <span>{t.checkout.backToStore}</span>
             </Link>
           </div>
 
@@ -244,14 +245,14 @@ export function CheckoutPage() {
           {items.length === 0 ? (
             <div className="rounded-[2px] border border-[var(--color-border)] bg-[var(--color-surface)] p-10 text-center">
               <h2 className="font-display text-3xl text-[var(--color-text-primary)]">
-                YOUR BAG IS EMPTY.
+                {t.checkout.emptyTitle}
               </h2>
               <p className="mt-2 font-body text-sm text-[var(--color-text-secondary)]">
-                Add caps to your bag before checking out.
+                {t.checkout.emptyDesc}
               </p>
               <div className="mt-6">
                 <Button href="/#productos" variant="primary" size="md">
-                  EXPLORE CAPS
+                  {t.checkout.exploreCaps}
                 </Button>
               </div>
             </div>
@@ -267,12 +268,12 @@ export function CheckoutPage() {
                 <div className="rounded-[2px] border border-[var(--color-border)] bg-[var(--color-surface)] p-6">
                   <div className="mb-5 flex items-center justify-between gap-2">
                     <h2 className="font-heading text-sm font-semibold tracking-[0.18em] text-[var(--color-text-primary)]">
-                      1. CONTACT INFORMATION
+                      {t.checkout.step1}
                     </h2>
                     <span className="font-body text-xs text-[var(--color-text-secondary)]">
-                      No account required ·{' '}
+                      {t.checkout.noAccountNeeded} ·{' '}
                       <Link to="/account" className="text-[var(--color-primary-hover)] underline">
-                        Sign in
+                        {t.checkout.signIn}
                       </Link>
                     </span>
                   </div>
@@ -280,7 +281,7 @@ export function CheckoutPage() {
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
                       <label htmlFor="checkout-email" className="block font-heading text-[11px] tracking-[0.14em] text-[var(--color-metallic)]">
-                        EMAIL ADDRESS *
+                        {t.checkout.emailLabel}
                       </label>
                       <input
                         id="checkout-email"
@@ -288,7 +289,7 @@ export function CheckoutPage() {
                         required
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
-                        placeholder="you@example.com"
+                        placeholder={t.newsletter.placeholder}
                         className="mt-1.5 h-11 w-full rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] px-3.5 text-sm text-[var(--color-text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
                       />
                       {formErrors.email && (
@@ -298,7 +299,7 @@ export function CheckoutPage() {
 
                     <div>
                       <label htmlFor="checkout-phone" className="block font-heading text-[11px] tracking-[0.14em] text-[var(--color-metallic)]">
-                        PHONE NUMBER *
+                        {t.checkout.phoneLabel}
                       </label>
                       <input
                         id="checkout-phone"
@@ -319,13 +320,13 @@ export function CheckoutPage() {
                 {/* Shipping Address */}
                 <div className="rounded-[2px] border border-[var(--color-border)] bg-[var(--color-surface)] p-6">
                   <h2 className="mb-5 font-heading text-sm font-semibold tracking-[0.18em] text-[var(--color-text-primary)]">
-                    2. U.S. SHIPPING ADDRESS
+                    {t.checkout.step2}
                   </h2>
 
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
                       <label htmlFor="ship-first-name" className="block font-heading text-[11px] tracking-[0.14em] text-[var(--color-metallic)]">
-                        FIRST NAME *
+                        {t.checkout.firstNameLabel}
                       </label>
                       <input
                         id="ship-first-name"
@@ -344,7 +345,7 @@ export function CheckoutPage() {
 
                     <div>
                       <label htmlFor="ship-last-name" className="block font-heading text-[11px] tracking-[0.14em] text-[var(--color-metallic)]">
-                        LAST NAME *
+                        {t.checkout.lastNameLabel}
                       </label>
                       <input
                         id="ship-last-name"
@@ -363,7 +364,7 @@ export function CheckoutPage() {
 
                     <div className="sm:col-span-2">
                       <label htmlFor="ship-street" className="block font-heading text-[11px] tracking-[0.14em] text-[var(--color-metallic)]">
-                        STREET ADDRESS *
+                        {t.checkout.streetLabel}
                       </label>
                       <input
                         id="ship-street"
@@ -385,7 +386,7 @@ export function CheckoutPage() {
 
                     <div className="sm:col-span-2">
                       <label htmlFor="ship-apt" className="block font-heading text-[11px] tracking-[0.14em] text-[var(--color-metallic)]">
-                        APARTMENT, SUITE, OR UNIT (OPTIONAL)
+                        {t.checkout.aptLabel}
                       </label>
                       <input
                         id="ship-apt"
@@ -400,7 +401,7 @@ export function CheckoutPage() {
 
                     <div>
                       <label htmlFor="ship-city" className="block font-heading text-[11px] tracking-[0.14em] text-[var(--color-metallic)]">
-                        CITY *
+                        {t.checkout.cityLabel}
                       </label>
                       <input
                         id="ship-city"
@@ -419,7 +420,7 @@ export function CheckoutPage() {
 
                     <div>
                       <label htmlFor="ship-state" className="block font-heading text-[11px] tracking-[0.14em] text-[var(--color-metallic)]">
-                        STATE / TERRITORY *
+                        {t.checkout.stateLabel}
                       </label>
                       <select
                         id="ship-state"
@@ -442,7 +443,7 @@ export function CheckoutPage() {
 
                     <div>
                       <label htmlFor="ship-zip" className="block font-heading text-[11px] tracking-[0.14em] text-[var(--color-metallic)]">
-                        ZIP CODE *
+                        {t.checkout.zipLabel}
                       </label>
                       <input
                         id="ship-zip"
@@ -462,19 +463,18 @@ export function CheckoutPage() {
 
                     <div>
                       <label htmlFor="ship-country" className="block font-heading text-[11px] tracking-[0.14em] text-[var(--color-metallic)]">
-                        COUNTRY
+                        {t.checkout.countryLabel}
                       </label>
                       <input
                         id="ship-country"
                         type="text"
                         readOnly
-                        value="United States"
+                        value={t.checkout.countryValue}
                         className="mt-1.5 h-11 w-full rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background-secondary)] px-3.5 text-sm text-[var(--color-metallic)]"
                       />
                     </div>
                   </div>
 
-                  {/* Shipping calculation feedback */}
                   {quote?.shipping && (
                     <div
                       className={`mt-5 flex items-start gap-3 rounded-[2px] border p-3.5 text-xs ${
@@ -490,12 +490,14 @@ export function CheckoutPage() {
                             <p className="font-semibold text-[var(--color-text-primary)]">
                               {quote.shipping.ruleName} —{' '}
                               {quote.shipping.shippingCents === 0
-                                ? 'FREE'
+                                ? t.checkout.free
                                 : formatCents(quote.shipping.shippingCents ?? 0)}
                             </p>
                             <p className="mt-0.5 text-[var(--color-text-secondary)]">
-                              Estimated prep: {quote.shipping.estimatedPrepDays} business day(s) ·{' '}
-                              {quote.shipping.estimatedDeliveryText}
+                              {t.checkout.prepDays(
+                                quote.shipping.estimatedPrepDays ?? 0,
+                                quote.shipping.estimatedDeliveryText ?? ''
+                              )}
                             </p>
                           </>
                         ) : (
@@ -509,7 +511,7 @@ export function CheckoutPage() {
                 {/* Billing Address */}
                 <div className="rounded-[2px] border border-[var(--color-border)] bg-[var(--color-surface)] p-6">
                   <h2 className="mb-4 font-heading text-sm font-semibold tracking-[0.18em] text-[var(--color-text-primary)]">
-                    3. BILLING ADDRESS
+                    {t.checkout.step3}
                   </h2>
 
                   <label className="flex items-center gap-2.5 text-sm text-[var(--color-metallic)] cursor-pointer">
@@ -519,7 +521,7 @@ export function CheckoutPage() {
                       onChange={(e) => setBillingSameAsShipping(e.target.checked)}
                       className="h-4 w-4 accent-[var(--color-primary)]"
                     />
-                    <span>Same as shipping address</span>
+                    <span>{t.checkout.sameAsShipping}</span>
                   </label>
 
                   {!billingSameAsShipping && (
@@ -527,7 +529,7 @@ export function CheckoutPage() {
                       <div>
                         <input
                           type="text"
-                          placeholder="First Name *"
+                          placeholder={t.checkout.firstNameLabel}
                           value={billingAddress.firstName}
                           onChange={(e) =>
                             setBillingAddress((prev) => ({ ...prev, firstName: e.target.value }))
@@ -543,7 +545,7 @@ export function CheckoutPage() {
                       <div>
                         <input
                           type="text"
-                          placeholder="Last Name *"
+                          placeholder={t.checkout.lastNameLabel}
                           value={billingAddress.lastName}
                           onChange={(e) =>
                             setBillingAddress((prev) => ({ ...prev, lastName: e.target.value }))
@@ -559,7 +561,7 @@ export function CheckoutPage() {
                       <div className="sm:col-span-2">
                         <input
                           type="text"
-                          placeholder="Billing Street Address *"
+                          placeholder={t.checkout.streetLabel}
                           value={billingAddress.streetAddress}
                           onChange={(e) =>
                             setBillingAddress((prev) => ({ ...prev, streetAddress: e.target.value }))
@@ -575,7 +577,7 @@ export function CheckoutPage() {
                       <div>
                         <input
                           type="text"
-                          placeholder="City *"
+                          placeholder={t.checkout.cityLabel}
                           value={billingAddress.city}
                           onChange={(e) =>
                             setBillingAddress((prev) => ({ ...prev, city: e.target.value }))
@@ -617,14 +619,14 @@ export function CheckoutPage() {
 
                   <div className="mt-5">
                     <label htmlFor="order-notes" className="block font-heading text-[11px] tracking-[0.14em] text-[var(--color-metallic)]">
-                      DELIVERY NOTES (OPTIONAL)
+                      {t.checkout.notesLabel}
                     </label>
                     <textarea
                       id="order-notes"
                       rows={2}
                       value={customerNotes}
                       onChange={(e) => setCustomerNotes(e.target.value)}
-                      placeholder="Gate code, delivery instructions..."
+                      placeholder={t.checkout.notesPlaceholder}
                       className="mt-1.5 w-full rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] p-3 text-sm text-[var(--color-text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
                     />
                   </div>
@@ -635,7 +637,7 @@ export function CheckoutPage() {
               <div className="lg:col-span-5">
                 <div className="sticky top-24 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-surface)] p-6">
                   <h2 className="font-heading text-sm font-semibold tracking-[0.18em] text-[var(--color-text-primary)]">
-                    ORDER SUMMARY
+                    {t.checkout.summaryTitle}
                   </h2>
 
                   <ul className="mt-4 divide-y divide-[var(--color-border)]">
@@ -655,14 +657,16 @@ export function CheckoutPage() {
                               {item.variantLabel}
                             </p>
                           )}
-                          <p className="text-xs text-[var(--color-metallic)]">Qty: {item.quantity}</p>
+                          <p className="text-xs text-[var(--color-metallic)]">
+                            {t.checkout.qty}: {item.quantity}
+                          </p>
                         </div>
                         <div className="text-sm font-semibold text-[var(--color-text-primary)]">
                           {item.price !== null
                             ? formatCents(
                                 Math.round((item.salePrice ?? item.price) * 100) * item.quantity
                               )
-                            : 'TBD'}
+                            : t.checkout.tbd}
                         </div>
                       </li>
                     ))}
@@ -676,8 +680,8 @@ export function CheckoutPage() {
                         type="text"
                         value={promoInput}
                         onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
-                        placeholder="Promo code"
-                        aria-label="Promo code"
+                        placeholder={t.cart.promoPlaceholder}
+                        aria-label={t.cart.promoAria}
                         className="h-10 w-full rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] pl-9 pr-3 text-xs text-[var(--color-text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
                       />
                     </div>
@@ -686,7 +690,7 @@ export function CheckoutPage() {
                       onClick={handleApplyPromo}
                       className="h-10 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] px-4 font-heading text-xs tracking-[0.14em] text-[var(--color-text-primary)] hover:border-[var(--color-primary)] cursor-pointer"
                     >
-                      APPLY
+                      {t.cart.apply}
                     </button>
                   </div>
                   {quote?.discount.reason && (
@@ -710,37 +714,35 @@ export function CheckoutPage() {
                   {/* Totals */}
                   <div className="mt-5 space-y-2 border-t border-[var(--color-border)] pt-4 text-sm">
                     <div className="flex justify-between text-[var(--color-metallic)]">
-                      <span>Subtotal</span>
+                      <span>{t.checkout.subtotal}</span>
                       <span>{formatCents(subtotalCents)}</span>
                     </div>
                     {discountCents > 0 && (
                       <div className="flex justify-between text-[var(--color-primary-hover)]">
-                        <span>Discount ({quote?.discount.code})</span>
+                        <span>{t.checkout.discount(quote?.discount.code ?? '')}</span>
                         <span>-{formatCents(discountCents)}</span>
                       </div>
                     )}
                     <div className="flex justify-between text-[var(--color-metallic)]">
-                      <span>Shipping</span>
+                      <span>{t.checkout.shipping}</span>
                       <span>
                         {isQuoting
-                          ? 'Calculating...'
+                          ? t.checkout.calculating
                           : shippingCents === null
-                            ? 'Pending rules'
+                            ? t.checkout.pendingRules
                             : shippingCents === 0
-                              ? 'FREE'
+                              ? t.checkout.free
                               : formatCents(shippingCents)}
                       </span>
                     </div>
                     <div className="flex justify-between text-[var(--color-text-secondary)] text-xs">
-                      <span>Sales Tax (U.S.)</span>
+                      <span>{t.checkout.salesTax}</span>
                       <span>
-                        {quote?.stripeTaxEnabled
-                          ? 'Calculated by Stripe Tax at payment'
-                          : 'Verified at payment'}
+                        {quote?.stripeTaxEnabled ? t.checkout.taxStripe : t.checkout.taxVerified}
                       </span>
                     </div>
                     <div className="flex justify-between border-t border-[var(--color-border)] pt-3 text-base font-semibold text-[var(--color-text-primary)]">
-                      <span>Total (before tax)</span>
+                      <span>{t.checkout.totalBeforeTax}</span>
                       <span>{formatCents(estimatedTotalCents)}</span>
                     </div>
                   </div>
@@ -755,21 +757,21 @@ export function CheckoutPage() {
                         className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--color-primary)]"
                       />
                       <span>
-                        I agree to the{' '}
+                        {t.checkout.agreePrefix}
                         <Link to="/policies/shipping" className="underline hover:text-white">
-                          Shipping Policy
+                          {t.nav.shippingPolicy}
                         </Link>
                         ,{' '}
                         <Link to="/policies/returns" className="underline hover:text-white">
-                          Return &amp; Refund Policy
+                          {t.nav.returnsPolicy}
                         </Link>
                         ,{' '}
                         <Link to="/policies/privacy" className="underline hover:text-white">
-                          Privacy Policy
+                          {t.nav.privacyPolicy}
                         </Link>
-                        , and{' '}
+                        {t.checkout.andWord}
                         <Link to="/policies/terms" className="underline hover:text-white">
-                          Terms &amp; Conditions
+                          {t.nav.termsPolicy}
                         </Link>
                         .
                       </span>
@@ -790,13 +792,13 @@ export function CheckoutPage() {
                       className="w-full disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <Lock className="h-4 w-4" />
-                      <span>{isSubmitting ? 'REDIRECTING TO STRIPE...' : 'PAY SECURELY WITH STRIPE'}</span>
+                      <span>{isSubmitting ? t.checkout.redirecting : t.checkout.payBtn}</span>
                     </Button>
                   </div>
 
                   <div className="mt-4 flex items-center justify-center gap-2 text-[11px] text-[var(--color-text-secondary)]">
                     <ShieldCheck className="h-4 w-4 text-[var(--color-primary)]" />
-                    <span>Visa · Mastercard · Amex · Discover · Apple Pay · Google Pay · Link</span>
+                    <span>{t.checkout.stripeMethods}</span>
                   </div>
                 </div>
               </div>

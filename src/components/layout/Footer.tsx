@@ -1,6 +1,7 @@
 import { ArrowUp } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { SITE_CONFIG, type NavItem } from '@/config/site';
+import { useLanguage } from '@/context/LanguageContext';
 import { Container } from '@/components/ui/Container';
 import { LogoLockup } from '@/components/ui/Logo';
 
@@ -15,6 +16,7 @@ export function Footer({ onSelectNav }: FooterProps) {
   const activeLegal = SITE_CONFIG.legalLinks.filter((link) => Boolean(link.href));
   const location = useLocation();
   const navigate = useNavigate();
+  const { t } = useLanguage();
 
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -46,36 +48,36 @@ export function Footer({ onSelectNav }: FooterProps) {
             <Link
               to="/"
               className="group inline-flex items-center"
-              aria-label="CHAVA HATS × AFE HATS — Ir al inicio"
+              aria-label={t.header.homeAria}
             >
               <LogoLockup size="md" />
             </Link>
 
             <p className="mt-5 font-display text-2xl leading-tight tracking-tight text-[var(--color-text-primary)] sm:text-3xl">
-              DOS MARCAS, DOS AMIGOS,{' '}
-              <span className="text-[var(--color-primary)]">UNA FAMILIA.</span>
+              {t.footer.slogan1}{' '}
+              <span className="text-[var(--color-primary)]">{t.footer.slogan2}</span>
             </p>
 
             <p className="mt-3 max-w-sm font-body text-xs leading-relaxed text-[var(--color-text-secondary)] sm:text-sm">
-              {SITE_CONFIG.description}
+              {t.footer.description}
             </p>
           </div>
 
           {/* Navigation Column */}
           <div className="md:col-span-3 md:col-start-6">
             <h3 className="font-heading text-xs font-semibold tracking-[0.2em] text-[var(--color-metallic)]">
-              NAVEGACIÓN
+              {t.footer.navHeading}
             </h3>
             <ul className="mt-4 space-y-2.5">
               {SITE_CONFIG.footerNavigation.map((item) => (
-                <li key={item.label}>
+                <li key={item.labelKey}>
                   {item.href.startsWith('/#') ? (
                     <a
                       href={item.href}
                       onClick={(e) => handleHashNav(item, e)}
                       className="font-body text-sm text-[var(--color-text-secondary)] transition-colors hover:text-[var(--color-text-primary)]"
                     >
-                      {item.label}
+                      {t.nav[item.labelKey]}
                     </a>
                   ) : (
                     <Link
@@ -83,7 +85,7 @@ export function Footer({ onSelectNav }: FooterProps) {
                       onClick={() => onSelectNav?.(item)}
                       className="font-body text-sm text-[var(--color-text-secondary)] transition-colors hover:text-[var(--color-text-primary)]"
                     >
-                      {item.label}
+                      {t.nav[item.labelKey]}
                     </Link>
                   )}
                 </li>
@@ -96,19 +98,22 @@ export function Footer({ onSelectNav }: FooterProps) {
             {activeSupport.length > 0 && (
               <div className="w-full md:text-right">
                 <h3 className="font-heading text-xs font-semibold tracking-[0.2em] text-[var(--color-metallic)]">
-                  CUSTOMER CARE
+                  {t.footer.supportHeading}
                 </h3>
                 <ul className="mt-4 space-y-2.5">
-                  {activeSupport.map((item) => (
-                    <li key={item.label}>
-                      <Link
-                        to={item.href ?? '/'}
-                        className="font-body text-sm text-[var(--color-text-secondary)] transition-colors hover:text-[var(--color-text-primary)]"
-                      >
-                        {item.label}
-                      </Link>
-                    </li>
-                  ))}
+                  {activeSupport.map((item) => {
+                    const label = t.nav[item.labelKey];
+                    return (
+                      <li key={label}>
+                        <Link
+                          to={item.href ?? '/'}
+                          className="font-body text-sm text-[var(--color-text-secondary)] transition-colors hover:text-[var(--color-text-primary)]"
+                        >
+                          {label}
+                        </Link>
+                      </li>
+                    );
+                  })}
                 </ul>
               </div>
             )}
@@ -116,7 +121,7 @@ export function Footer({ onSelectNav }: FooterProps) {
             {activeSocials.length > 0 && (
               <div className="w-full md:text-right">
                 <h3 className="font-heading text-xs font-semibold tracking-[0.2em] text-[var(--color-metallic)]">
-                  REDES SOCIALES
+                  {t.footer.socialHeading}
                 </h3>
                 <ul className="mt-4 space-y-2.5">
                   {activeSocials.map((item) => (
@@ -138,10 +143,10 @@ export function Footer({ onSelectNav }: FooterProps) {
             <button
               type="button"
               onClick={scrollToTop}
-              aria-label="Volver al inicio de la página"
+              aria-label={t.footer.backToTopAria}
               className="group inline-flex w-fit items-center gap-2.5 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2.5 font-heading text-xs font-medium tracking-[0.16em] text-[var(--color-text-primary)] transition-colors hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] cursor-pointer"
             >
-              <span>VOLVER ARRIBA</span>
+              <span>{t.footer.backToTop}</span>
               <ArrowUp
                 className="h-3.5 w-3.5 transition-transform duration-200 group-hover:-translate-y-0.5"
                 strokeWidth={1.85}
@@ -153,19 +158,22 @@ export function Footer({ onSelectNav }: FooterProps) {
         {/* Bottom Legal & Copyright Row */}
         <div className="mt-8 flex flex-col items-start justify-between gap-4 text-xs text-[var(--color-text-secondary)] sm:flex-row sm:items-center">
           <p>
-            © {currentYear} {SITE_CONFIG.name}. All rights reserved.
+            © {currentYear} {SITE_CONFIG.name}. {t.footer.rights}
           </p>
 
           <div className="flex flex-wrap items-center gap-5">
-            {activeLegal.map((item) => (
-              <Link
-                key={item.label}
-                to={item.href ?? '/'}
-                className="transition-colors hover:text-[var(--color-text-primary)]"
-              >
-                {item.label}
-              </Link>
-            ))}
+            {activeLegal.map((item) => {
+              const label = t.nav[item.labelKey];
+              return (
+                <Link
+                  key={label}
+                  to={item.href ?? '/'}
+                  className="transition-colors hover:text-[var(--color-text-primary)]"
+                >
+                  {label}
+                </Link>
+              );
+            })}
           </div>
         </div>
       </Container>

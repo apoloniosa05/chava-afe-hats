@@ -6,6 +6,7 @@ import { formatCents } from '@/lib/formatCurrency';
 import { validateCartQuote } from '@/services/checkout';
 import { useCart } from '@/hooks/useCart';
 import { useToast } from '@/context/ToastContext';
+import { useLanguage } from '@/context/LanguageContext';
 import { Button } from '@/components/ui/Button';
 
 interface CartSummaryProps {
@@ -16,6 +17,7 @@ interface CartSummaryProps {
 export function CartSummary({ subtotal, onContinueExploring }: CartSummaryProps) {
   const { items, discountCode, setDiscountCode, closeCart } = useCart();
   const { showToast } = useToast();
+  const { t } = useLanguage();
   const navigate = useNavigate();
 
   const [promoInput, setPromoInput] = useState(discountCode);
@@ -37,16 +39,16 @@ export function CartSummary({ subtotal, onContinueExploring }: CartSummaryProps)
         setDiscountCents(quote.discount.discountCents);
         setPromoNotice(
           quote.discount.freeShipping
-            ? `Code ${quote.discount.code} applied (Free Shipping).`
-            : `Code ${quote.discount.code} applied (-${formatCents(quote.discount.discountCents)}).`
+            ? t.cart.promoFreeShip(quote.discount.code)
+            : t.cart.promoApplied(quote.discount.code, formatCents(quote.discount.discountCents))
         );
       } else {
         setDiscountCode('');
         setDiscountCents(0);
-        setPromoNotice(quote.discount.reason || 'Invalid promo code.');
+        setPromoNotice(quote.discount.reason || t.cart.promoInvalid);
       }
     } catch (err) {
-      setPromoNotice(err instanceof Error ? err.message : 'Unable to validate promo code.');
+      setPromoNotice(err instanceof Error ? err.message : t.cart.promoError);
     } finally {
       setIsValidatingPromo(false);
     }
@@ -63,8 +65,8 @@ export function CartSummary({ subtotal, onContinueExploring }: CartSummaryProps)
     if (items.length === 0) {
       showToast({
         type: 'warning',
-        title: 'EMPTY BAG',
-        description: 'Add at least one cap before proceeding to checkout.',
+        title: t.cart.emptyBagToastTitle,
+        description: t.cart.emptyBagToastDesc,
       });
       return;
     }
@@ -88,15 +90,15 @@ export function CartSummary({ subtotal, onContinueExploring }: CartSummaryProps)
             type="text"
             value={promoInput}
             onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
-            placeholder="Promo code"
-            aria-label="Promo code"
+            placeholder={t.cart.promoPlaceholder}
+            aria-label={t.cart.promoAria}
             className="h-9 w-full rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] pl-8 pr-8 font-body text-xs text-[var(--color-text-primary)] placeholder:text-[var(--color-text-secondary)]/70 focus:border-[var(--color-primary)] focus:outline-none"
           />
           {discountCode && (
             <button
               type="button"
               onClick={handleRemovePromo}
-              aria-label="Remove promo code"
+              aria-label={t.cart.removePromoAria}
               className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--color-text-secondary)] hover:text-[var(--color-primary)] cursor-pointer"
             >
               <X className="h-3.5 w-3.5" />
@@ -108,7 +110,7 @@ export function CartSummary({ subtotal, onContinueExploring }: CartSummaryProps)
           disabled={isValidatingPromo || !promoInput.trim()}
           className="h-9 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 font-heading text-[11px] font-semibold tracking-[0.14em] text-[var(--color-text-primary)] transition-colors hover:border-[var(--color-primary)] disabled:opacity-40 cursor-pointer"
         >
-          {isValidatingPromo ? '...' : 'APPLY'}
+          {isValidatingPromo ? '...' : t.cart.apply}
         </button>
       </form>
 
@@ -119,7 +121,7 @@ export function CartSummary({ subtotal, onContinueExploring }: CartSummaryProps)
       <div className="space-y-1.5">
         <div className="flex items-baseline justify-between gap-3">
           <span className="font-heading text-xs font-medium tracking-[0.18em] text-[var(--color-metallic)]">
-            SUBTOTAL
+            {t.cart.subtotal}
           </span>
           <span className="font-body text-sm font-semibold text-[var(--color-text-primary)]">
             {subtotal.formattedSubtotal}
@@ -129,7 +131,7 @@ export function CartSummary({ subtotal, onContinueExploring }: CartSummaryProps)
         {discountCents > 0 && (
           <div className="flex items-baseline justify-between gap-3">
             <span className="font-heading text-xs font-medium tracking-[0.14em] text-[var(--color-primary-hover)]">
-              DISCOUNT ({discountCode})
+              {t.cart.discount(discountCode)}
             </span>
             <span className="font-body text-xs font-semibold text-[var(--color-primary-hover)]">
               -{formatCents(discountCents)}
@@ -138,14 +140,14 @@ export function CartSummary({ subtotal, onContinueExploring }: CartSummaryProps)
         )}
 
         <div className="flex items-baseline justify-between gap-3 text-[11px] text-[var(--color-text-secondary)]">
-          <span>Shipping &amp; Sales Tax</span>
-          <span>Calculated at checkout</span>
+          <span>{t.cart.shippingTaxLabel}</span>
+          <span>{t.cart.calculatedAtCheckout}</span>
         </div>
 
         {estimatedTotalCents !== null && (
           <div className="flex items-baseline justify-between gap-3 border-t border-[var(--color-border)]/70 pt-2">
             <span className="font-heading text-xs font-semibold tracking-[0.18em] text-[var(--color-text-primary)]">
-              ESTIMATED TOTAL
+              {t.cart.estimatedTotal}
             </span>
             <span className="font-body text-base font-semibold text-[var(--color-text-primary)]">
               {formatCents(estimatedTotalCents)}
@@ -156,7 +158,7 @@ export function CartSummary({ subtotal, onContinueExploring }: CartSummaryProps)
 
       {subtotal.hasUnconfirmedPrices && (
         <p className="mt-1.5 font-body text-[11px] leading-relaxed text-[var(--color-text-secondary)]">
-          Importe pendiente de confirmación hasta definir precios oficiales.
+          {t.cart.unconfirmedNotice}
         </p>
       )}
 
@@ -169,7 +171,7 @@ export function CartSummary({ subtotal, onContinueExploring }: CartSummaryProps)
           className="w-full"
         >
           <Lock className="h-3.5 w-3.5" strokeWidth={1.85} />
-          <span>PROCEED TO CHECKOUT</span>
+          <span>{t.cart.checkoutBtn}</span>
         </Button>
 
         <Button
@@ -179,7 +181,7 @@ export function CartSummary({ subtotal, onContinueExploring }: CartSummaryProps)
           onClick={onContinueExploring}
           className="w-full"
         >
-          CONTINUAR EXPLORANDO
+          {t.cart.continueBtn}
         </Button>
       </div>
     </div>

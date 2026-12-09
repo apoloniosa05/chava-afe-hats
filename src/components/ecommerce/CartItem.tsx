@@ -3,6 +3,7 @@ import { Trash2 } from 'lucide-react';
 import type { CartItem as CartItemType } from '@/types/cart';
 import { getEffectiveUnitPrice } from '@/lib/cartCalculations';
 import { formatPrice } from '@/lib/formatCurrency';
+import { useLanguage } from '@/context/LanguageContext';
 import { QuantitySelector } from '@/components/ecommerce/QuantitySelector';
 
 interface CartItemProps {
@@ -13,6 +14,7 @@ interface CartItemProps {
 }
 
 export function CartItem({ item, maxStock = null, onUpdateQuantity, onRemove }: CartItemProps) {
+  const { language, t } = useLanguage();
   const unitPrice = getEffectiveUnitPrice(item);
 
   return (
@@ -55,7 +57,7 @@ export function CartItem({ item, maxStock = null, onUpdateQuantity, onRemove }: 
           <button
             type="button"
             onClick={onRemove}
-            aria-label={`Eliminar ${item.name} de la bolsa`}
+            aria-label={t.cart.removeItemAria(item.name)}
             className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[2px] text-[var(--color-text-secondary)] transition-colors hover:bg-white/[0.06] hover:text-[var(--color-primary)] cursor-pointer"
           >
             <Trash2 className="h-4 w-4" strokeWidth={1.75} />
@@ -72,7 +74,7 @@ export function CartItem({ item, maxStock = null, onUpdateQuantity, onRemove }: 
           />
 
           <span className="font-body text-xs font-medium text-[var(--color-metallic)]">
-            {formatPrice(unitPrice, item.currency)}
+            {formatPrice(unitPrice, item.currency, language)}
           </span>
         </div>
       </div>

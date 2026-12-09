@@ -1,14 +1,17 @@
 import { motion } from 'motion/react';
 import { ArrowRight } from 'lucide-react';
 import { ASSETS } from '@/config/assets';
+import { useLanguage } from '@/context/LanguageContext';
 import { Container } from '@/components/ui/Container';
 import { Button } from '@/components/ui/Button';
 
 export function Lifestyle() {
+  const { t } = useLanguage();
+
   return (
     <section
       id="lifestyle"
-      aria-label="Estilo urbano y actitud"
+      aria-label={t.lifestyle.sectionAria}
       className="relative overflow-hidden bg-[var(--color-background-secondary)] py-16 sm:py-20 lg:py-28"
     >
       <Container>
@@ -24,7 +27,7 @@ export function Lifestyle() {
             <div className="aspect-[16/9] w-full overflow-hidden">
               <img
                 src={ASSETS.banners.lifestyle}
-                alt="Dos amigos vistiendo hoodies negros, gafas oscuras y gorras CHAVA HATS y AFE HATS en escalones urbanos con iluminación roja"
+                alt={t.lifestyle.imageAlt}
                 width={1672}
                 height={941}
                 loading="lazy"
@@ -45,22 +48,22 @@ export function Lifestyle() {
             <div className="mb-3 flex items-center gap-3">
               <span aria-hidden="true" className="h-[2px] w-6 bg-[var(--color-primary)]" />
               <span className="font-heading text-xs font-semibold tracking-[0.22em] text-[var(--color-metallic)]">
-                LIFESTYLE
+                {t.lifestyle.eyebrow}
               </span>
             </div>
 
             <h2 className="font-display text-[clamp(2.4rem,4.6vw,3.85rem)] leading-[0.92] tracking-[-0.015em] text-[var(--color-text-primary)]">
-              <span className="block">TU ESTILO.</span>
-              <span className="mt-1 block text-[var(--color-primary)]">TUS REGLAS.</span>
+              <span className="block">{t.lifestyle.line1}</span>
+              <span className="mt-1 block text-[var(--color-primary)]">{t.lifestyle.line2}</span>
             </h2>
 
             <p className="mt-4 font-body text-base leading-relaxed text-[var(--color-text-primary)]/85 sm:mt-5 sm:text-lg">
-              “Lleva tu identidad a donde vayas”.
+              {t.lifestyle.quote}
             </p>
 
             <div className="mt-7 sm:mt-8">
               <Button href="#productos" variant="primary" size="lg">
-                <span>EXPLORAR COLECCIÓN</span>
+                <span>{t.lifestyle.cta}</span>
                 <ArrowRight
                   className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1"
                   strokeWidth={2}

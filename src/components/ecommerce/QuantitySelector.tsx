@@ -1,4 +1,5 @@
 import { Minus, Plus } from 'lucide-react';
+import { useLanguage } from '@/context/LanguageContext';
 import { cn } from '@/lib/utils';
 
 interface QuantitySelectorProps {
@@ -16,8 +17,9 @@ export function QuantitySelector({
   max = null,
   onChange,
   size = 'sm',
-  productName = 'producto',
+  productName = 'cap',
 }: QuantitySelectorProps) {
+  const { t } = useLanguage();
   const canDecrease = quantity > min;
   const canIncrease = max === null || quantity < max;
 
@@ -30,13 +32,13 @@ export function QuantitySelector({
     <div
       className="inline-flex items-center rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)]"
       role="group"
-      aria-label={`Cantidad de ${productName}`}
+      aria-label={t.product.qtyAria(productName)}
     >
       <button
         type="button"
         onClick={() => canDecrease && onChange(quantity - 1)}
         disabled={!canDecrease}
-        aria-label={`Reducir cantidad de ${productName}`}
+        aria-label={t.product.decreaseQtyAria(productName)}
         className={btnClass}
       >
         <Minus className="h-3.5 w-3.5" strokeWidth={1.85} />
@@ -56,7 +58,7 @@ export function QuantitySelector({
         type="button"
         onClick={() => canIncrease && onChange(quantity + 1)}
         disabled={!canIncrease}
-        aria-label={`Aumentar cantidad de ${productName}`}
+        aria-label={t.product.increaseQtyAria(productName)}
         className={btnClass}
       >
         <Plus className="h-3.5 w-3.5" strokeWidth={1.85} />

@@ -1,4 +1,5 @@
 import type { Product } from '@/types/product';
+import { useLanguage } from '@/context/LanguageContext';
 import { ProductCard } from '@/components/ecommerce/ProductCard';
 import { LogoLockup } from '@/components/ui/Logo';
 import { Button } from '@/components/ui/Button';
@@ -11,19 +12,20 @@ interface ProductGridProps {
 }
 
 export function ProductGrid({ products, onQuickView, onResetFilters }: ProductGridProps) {
+  const { t } = useLanguage();
+
   if (products.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background-secondary)] px-6 py-16 text-center sm:py-20">
         <LogoLockup size="md" />
         <h3 className="mt-6 font-display text-2xl tracking-tight text-[var(--color-text-primary)] sm:text-3xl">
-          PRÓXIMAMENTE — COLECCIÓN COLABORACIÓN
+          {t.product.emptyCollabTitle}
         </h3>
         <p className="mt-2.5 max-w-md font-body text-sm leading-relaxed text-[var(--color-text-secondary)]">
-          Actualmente no hay piezas conjuntas publicadas en esta categoría. Explora las piezas
-          disponibles de CHAVA HATS y AFE HATS.
+          {t.product.emptyCollabDesc}
         </p>
         <Button onClick={onResetFilters} variant="secondary" size="md" className="mt-6">
-          VER TODAS LAS PIEZAS
+          {t.product.viewAllPieces}
         </Button>
       </div>
     );

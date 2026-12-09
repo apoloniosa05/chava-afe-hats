@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { X, ArrowUpRight } from 'lucide-react';
 import { SITE_CONFIG, type NavItem } from '@/config/site';
+import { useLanguage } from '@/context/LanguageContext';
 import { LogoLockup } from '@/components/ui/Logo';
 
 interface MobileMenuProps {
@@ -16,6 +17,7 @@ export function MobileMenu({ isOpen, onClose, onSelectNav, returnFocusRef }: Mob
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const location = useLocation();
   const navigate = useNavigate();
+  const { language, setLanguage, t } = useLanguage();
 
   useEffect(() => {
     if (!isOpen) return;
@@ -68,7 +70,7 @@ export function MobileMenu({ isOpen, onClose, onSelectNav, returnFocusRef }: Mob
           className="fixed inset-0 z-50 lg:hidden"
           role="dialog"
           aria-modal="true"
-          aria-label="Menú de navegación"
+          aria-label={t.header.mobileNavAria}
         >
           {/* Backdrop */}
           <motion.div
@@ -96,7 +98,7 @@ export function MobileMenu({ isOpen, onClose, onSelectNav, returnFocusRef }: Mob
                   to="/"
                   onClick={() => onClose()}
                   className="group inline-flex items-center"
-                  aria-label="CHAVA HATS × AFE HATS — Inicio"
+                  aria-label={t.header.homeAria}
                 >
                   <LogoLockup size="sm" />
                 </Link>
@@ -104,7 +106,7 @@ export function MobileMenu({ isOpen, onClose, onSelectNav, returnFocusRef }: Mob
                   ref={closeButtonRef}
                   type="button"
                   onClick={onClose}
-                  aria-label="Cerrar menú"
+                  aria-label={t.header.closeMenuAria}
                   className="inline-flex h-10 w-10 items-center justify-center rounded-[2px] border border-[var(--color-border)] text-[var(--color-text-primary)] transition-colors hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] cursor-pointer"
                 >
                   <X className="h-5 w-5" strokeWidth={1.75} />
@@ -112,11 +114,11 @@ export function MobileMenu({ isOpen, onClose, onSelectNav, returnFocusRef }: Mob
               </div>
 
               {/* Navigation Links */}
-              <nav aria-label="Navegación móvil" className="mt-8">
+              <nav aria-label={t.header.mobileNavAria} className="mt-6">
                 <ul className="flex flex-col divide-y divide-[var(--color-border)]/60">
                   {SITE_CONFIG.navigation.map((item, idx) => (
                     <motion.li
-                      key={item.label}
+                      key={item.labelKey}
                       initial={{ opacity: 0, x: 16 }}
                       animate={{ opacity: 1, x: 0 }}
                       transition={{
@@ -125,45 +127,68 @@ export function MobileMenu({ isOpen, onClose, onSelectNav, returnFocusRef }: Mob
                         ease: [0.22, 1, 0.36, 1],
                       }}
                     >
-                      {item.href.startsWith('/#') ? (
-                        <a
-                          href={item.href}
-                          onClick={(e) => handleLinkClick(item, e)}
-                          className="group flex items-center justify-between py-4 font-display text-3xl tracking-tight text-[var(--color-text-primary)] transition-colors hover:text-[var(--color-primary)]"
-                        >
-                          <span>{item.label}</span>
-                          <ArrowUpRight
-                            className="h-5 w-5 text-[var(--color-metallic)] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--color-primary)]"
-                            strokeWidth={1.75}
-                          />
-                        </a>
-                      ) : (
-                        <Link
-                          to={item.href}
-                          onClick={() => handleLinkClick(item)}
-                          className="group flex items-center justify-between py-4 font-display text-3xl tracking-tight text-[var(--color-text-primary)] transition-colors hover:text-[var(--color-primary)]"
-                        >
-                          <span>{item.label}</span>
-                          <ArrowUpRight
-                            className="h-5 w-5 text-[var(--color-metallic)] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--color-primary)]"
-                            strokeWidth={1.75}
-                          />
-                        </Link>
-                      )}
+                      <a
+                        href={item.href}
+                        onClick={(e) => handleLinkClick(item, e)}
+                        className="group flex items-center justify-between py-4 font-display text-3xl tracking-tight text-[var(--color-text-primary)] transition-colors hover:text-[var(--color-primary)]"
+                      >
+                        <span>{t.nav[item.labelKey]}</span>
+                        <ArrowUpRight
+                          className="h-5 w-5 text-[var(--color-metallic)] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--color-primary)]"
+                          strokeWidth={1.75}
+                        />
+                      </a>
                     </motion.li>
                   ))}
+                  <li>
+                    <Link
+                      to="/account"
+                      onClick={() => onClose()}
+                      className="group flex items-center justify-between py-4 font-display text-3xl tracking-tight text-[var(--color-text-primary)] transition-colors hover:text-[var(--color-primary)]"
+                    >
+                      <span>{t.nav.account}</span>
+                      <ArrowUpRight
+                        className="h-5 w-5 text-[var(--color-metallic)] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--color-primary)]"
+                        strokeWidth={1.75}
+                      />
+                    </Link>
+                  </li>
                 </ul>
               </nav>
             </div>
 
-            {/* Bottom editorial signature */}
-            <div className="border-t border-[var(--color-border)] pt-5">
-              <p className="font-heading text-xs tracking-[0.2em] text-[var(--color-primary)]">
-                CHAVA HATS × AFE HATS
-              </p>
-              <p className="mt-1.5 text-sm text-[var(--color-text-secondary)]">
-                “{SITE_CONFIG.slogan}”.
-              </p>
+            {/* Bottom editorial signature + language */}
+            <div className="space-y-4 border-t border-[var(--color-border)] pt-5">
+              <div className="flex items-center justify-between">
+                <span className="font-heading text-xs tracking-[0.16em] text-[var(--color-metallic)]">
+                  {t.header.languageAria}
+                </span>
+                <div className="inline-flex rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] p-0.5">
+                  {(['en', 'es'] as const).map((lang) => (
+                    <button
+                      key={lang}
+                      type="button"
+                      onClick={() => setLanguage(lang)}
+                      className={`px-3 py-1 font-heading text-xs font-semibold cursor-pointer ${
+                        language === lang
+                          ? 'bg-[var(--color-primary)] text-white'
+                          : 'text-[var(--color-metallic)]'
+                      }`}
+                    >
+                      {lang.toUpperCase()}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <p className="font-heading text-xs tracking-[0.2em] text-[var(--color-primary)]">
+                  CHAVA HATS × AFE HATS
+                </p>
+                <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
+                  {t.footer.slogan1} {t.footer.slogan2}
+                </p>
+              </div>
             </div>
           </motion.aside>
         </div>

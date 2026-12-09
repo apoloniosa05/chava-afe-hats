@@ -3,9 +3,11 @@ import { Mail, Send } from 'lucide-react';
 import { StorefrontLayout } from '@/components/layout/StorefrontLayout';
 import { Container } from '@/components/ui/Container';
 import { Button } from '@/components/ui/Button';
+import { useLanguage } from '@/context/LanguageContext';
 import { submitContactMessage } from '@/services/checkout';
 
 export function ContactPage() {
+  const { t } = useLanguage();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [orderNumber, setOrderNumber] = useState('');
@@ -15,8 +17,8 @@ export function ContactPage() {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    document.title = 'Contact Us — CHAVA HATS × AFE HATS';
-  }, []);
+    document.title = t.contact.pageTitle;
+  }, [t.contact.pageTitle]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -46,13 +48,13 @@ export function ContactPage() {
         <Container className="max-w-2xl">
           <div className="mb-8 border-b border-[var(--color-border)] pb-6">
             <span className="font-heading text-xs font-semibold tracking-[0.2em] text-[var(--color-primary)]">
-              CUSTOMER SUPPORT
+              {t.contact.eyebrow}
             </span>
             <h1 className="mt-1 font-display text-4xl tracking-tight text-[var(--color-text-primary)] sm:text-5xl">
-              CONTACT US.
+              {t.contact.title}
             </h1>
             <p className="mt-2 font-body text-sm text-[var(--color-text-secondary)]">
-              Questions about an order, sizing, or availability? Send us a message and include your order number if applicable.
+              {t.contact.subtitle}
             </p>
           </div>
 
@@ -63,7 +65,7 @@ export function ContactPage() {
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label htmlFor="contact-name" className="block font-heading text-[11px] tracking-[0.14em] text-[var(--color-metallic)]">
-                  FULL NAME *
+                  {t.contact.name}
                 </label>
                 <input
                   id="contact-name"
@@ -77,7 +79,7 @@ export function ContactPage() {
 
               <div>
                 <label htmlFor="contact-email" className="block font-heading text-[11px] tracking-[0.14em] text-[var(--color-metallic)]">
-                  EMAIL ADDRESS *
+                  {t.contact.email}
                 </label>
                 <input
                   id="contact-email"
@@ -93,7 +95,7 @@ export function ContactPage() {
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label htmlFor="contact-order" className="block font-heading text-[11px] tracking-[0.14em] text-[var(--color-metallic)]">
-                  ORDER NUMBER (OPTIONAL)
+                  {t.contact.orderNumber}
                 </label>
                 <input
                   id="contact-order"
@@ -107,7 +109,7 @@ export function ContactPage() {
 
               <div>
                 <label htmlFor="contact-subject" className="block font-heading text-[11px] tracking-[0.14em] text-[var(--color-metallic)]">
-                  SUBJECT *
+                  {t.contact.subject}
                 </label>
                 <input
                   id="contact-subject"
@@ -122,7 +124,7 @@ export function ContactPage() {
 
             <div>
               <label htmlFor="contact-message" className="block font-heading text-[11px] tracking-[0.14em] text-[var(--color-metallic)]">
-                MESSAGE *
+                {t.contact.message}
               </label>
               <textarea
                 id="contact-message"
@@ -150,7 +152,7 @@ export function ContactPage() {
 
             <Button type="submit" variant="primary" size="md" disabled={submitting}>
               <Send className="h-4 w-4" />
-              <span>{submitting ? 'SENDING...' : 'SEND MESSAGE'}</span>
+              <span>{submitting ? t.contact.sending : t.contact.send}</span>
             </Button>
           </form>
         </Container>

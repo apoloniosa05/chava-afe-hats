@@ -1,6 +1,7 @@
 import { ArrowUpRight } from 'lucide-react';
 import type { Product } from '@/types/product';
 import { formatPrice } from '@/lib/formatCurrency';
+import { useLanguage } from '@/context/LanguageContext';
 
 interface SearchResultProps {
   product: Product;
@@ -8,6 +9,7 @@ interface SearchResultProps {
 }
 
 export function SearchResult({ product, onSelect }: SearchResultProps) {
+  const { language, t } = useLanguage();
   const thumb = product.images.find((img) => img.view === 'front') ?? product.images[0];
 
   return (
@@ -37,12 +39,12 @@ export function SearchResult({ product, onSelect }: SearchResultProps) {
             {product.name}
           </p>
           <p className="mt-0.5 font-body text-xs text-[var(--color-text-secondary)]">
-            {formatPrice(product.price, product.currency)}
+            {formatPrice(product.salePrice ?? product.price, product.currency, language)}
           </p>
         </div>
 
         <span className="inline-flex shrink-0 items-center gap-1 font-heading text-[11px] font-semibold tracking-[0.14em] text-[var(--color-metallic)] transition-colors group-hover:text-[var(--color-primary)]">
-          <span>VER</span>
+          <span>{t.search.viewBtn}</span>
           <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.85} />
         </span>
       </button>

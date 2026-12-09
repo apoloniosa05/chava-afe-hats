@@ -9,6 +9,7 @@ import {
 import { SITE_CONFIG } from '@/config/site';
 import { getPublishedProducts } from '@/data/products';
 import { getCachedProductById, isSupabaseCatalogEnabled } from '@/services/catalog';
+import { useLanguage } from '@/context/LanguageContext';
 import {
   calculateCartSubtotal,
   calculateTotalItems,
@@ -161,6 +162,7 @@ function loadInitialCartState(): CartState {
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(cartReducer, undefined, loadInitialCartState);
+  const { language, t } = useLanguage();
 
   useEffect(() => {
     writeSafeLocalStorage(SITE_CONFIG.commerce.cartStorageKey, state.items);
@@ -173,15 +175,15 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const addItem = useCallback(
     (product: Product, quantity = 1, variantId?: string): AddToCartResult => {
       if (!product.published || product.available === false || product.status === 'out_of_stock') {
-        return { ok: false, reason: 'This item is currently sold out or unavailable.' };
+        return { ok: false, reason: t.cart.unavailableItem };
       }
 
       if (!Number.isInteger(quantity) || quantity < 1) {
-        return { ok: false, reason: 'Quantity must be a positive integer.' };
+        return { ok: false, reason: t.cart.invalidQty };
       }
 
       if (typeof product.stock === 'number' && product.stock === 0) {
-        return { ok: false, reason: 'Out of stock.' };
+        return { ok: false, reason: t.cart.outOfStock };
       }
 
       const matchedVariant = variantId
@@ -192,7 +194,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
       const effectiveStock = matchedVariant?.stock ?? product.stock ?? null;
       if (typeof effectiveStock === 'number' && effectiveStock === 0) {
-        return { ok: false, reason: 'Selected option is out of stock.' };
+        return { ok: false, reason: t.cart.variantOutOfStock };
       }
 
       const currentInCart =
@@ -201,7 +203,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         )?.quantity ?? 0;
 
       if (typeof effectiveStock === 'number' && currentInCart >= effectiveStock) {
-        return { ok: false, reason: `Maximum available stock (${effectiveStock}) is already in your bag.` };
+        return { ok: false, reason: t.cart.maxStockInBag(effectiveStock) };
       }
 
       const primaryImage =
@@ -234,7 +236,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
       return { ok: true };
     },
-    [state.items]
+    [state.items, t.cart]
   );
 
   const removeItem = useCallback((productId: string, variantId?: string) => {
@@ -273,8 +275,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const totalItems = useMemo(() => calculateTotalItems(state.items), [state.items]);
   const subtotal = useMemo(
-    () => calculateCartSubtotal(state.items, state.items[0]?.currency ?? SITE_CONFIG.currency),
-    [state.items]
+    () => calculateCartSubtotal(state.items, state.items[0]?.currency ?? SITE_CONFIG.currency, language),
+    [state.items, language]
   );
 
   const value = useMemo<CartContextValue>(

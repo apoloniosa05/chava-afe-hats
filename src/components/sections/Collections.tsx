@@ -1,6 +1,7 @@
 import { motion } from 'motion/react';
 import { ArrowUpRight } from 'lucide-react';
 import { COLLECTIONS } from '@/data/collections';
+import { useLanguage } from '@/context/LanguageContext';
 import type { BrandId, Collection } from '@/types/product';
 import { Container } from '@/components/ui/Container';
 import { SectionHeading } from '@/components/ui/SectionHeading';
@@ -18,7 +19,9 @@ interface CollectionCardProps {
 }
 
 function CollectionCard({ collection, variant, index, onSelect }: CollectionCardProps) {
+  const { t } = useLanguage();
   const isFeatured = variant === 'featured';
+  const tagline = t.collections.taglines[collection.id] ?? collection.tagline;
 
   return (
     <motion.article
@@ -31,7 +34,7 @@ function CollectionCard({ collection, variant, index, onSelect }: CollectionCard
       <button
         type="button"
         onClick={() => onSelect(collection.id)}
-        aria-label={`Explorar colección ${collection.name}`}
+        aria-label={t.collections.exploreAria(collection.name)}
         className="relative block w-full text-left cursor-pointer focus-visible:outline-none"
       >
         <div
@@ -43,7 +46,7 @@ function CollectionCard({ collection, variant, index, onSelect }: CollectionCard
         >
           <img
             src={collection.image}
-            alt={`Colección ${collection.name}`}
+            alt={collection.name}
             width={isFeatured ? 1672 : 1122}
             height={isFeatured ? 941 : 1402}
             loading="lazy"
@@ -79,18 +82,18 @@ function CollectionCard({ collection, variant, index, onSelect }: CollectionCard
           <div className="absolute inset-x-0 bottom-0 z-10 flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-end sm:p-7 lg:p-9">
             <div className="max-w-lg">
               <span className="font-heading text-[11px] font-medium tracking-[0.22em] text-[var(--color-primary)]">
-                {isFeatured ? 'LA COLABORACIÓN' : 'COLECCIÓN'}
+                {isFeatured ? t.collections.collabBadge : t.collections.collectionBadge}
               </span>
               <h3 className="mt-1 font-display text-3xl leading-[0.95] tracking-tight text-[var(--color-text-primary)] sm:text-4xl lg:text-5xl">
                 {collection.name}
               </h3>
               <p className="mt-2 font-body text-xs leading-relaxed text-[var(--color-text-primary)]/80 sm:text-sm">
-                {collection.tagline}
+                {tagline}
               </p>
             </div>
 
             <span className="inline-flex w-fit shrink-0 items-center gap-2 rounded-[2px] border border-[var(--color-metallic)]/45 bg-[var(--color-background)]/80 px-4 py-2.5 font-heading text-xs font-semibold tracking-[0.16em] text-[var(--color-text-primary)] backdrop-blur-sm transition-all duration-200 group-hover:border-[var(--color-primary)] group-hover:bg-[var(--color-primary)]">
-              <span>EXPLORAR</span>
+              <span>{t.collections.explore}</span>
               <ArrowUpRight
                 className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
                 strokeWidth={1.85}
@@ -104,24 +107,25 @@ function CollectionCard({ collection, variant, index, onSelect }: CollectionCard
 }
 
 export function Collections({ onSelectCollection }: CollectionsProps) {
+  const { t } = useLanguage();
   const collaboration = COLLECTIONS.find((c) => c.id === 'collaboration');
   const individualCollections = COLLECTIONS.filter((c) => c.id !== 'collaboration');
 
   return (
     <section
       id="colecciones"
-      aria-label="Explora las colecciones"
+      aria-label={t.collections.sectionAria}
       className="relative border-y border-[var(--color-border)] bg-[var(--color-background-secondary)] py-16 sm:py-20 lg:py-28"
     >
       <Container>
         <div className="mb-10 flex flex-col justify-between gap-4 sm:mb-12 md:flex-row md:items-end">
           <SectionHeading
-            eyebrow="DOS IDENTIDADES · UNA FAMILIA"
-            title="EXPLORA LAS"
-            accentWord="COLECCIONES."
+            eyebrow={t.collections.eyebrow}
+            title={t.collections.title}
+            accentWord={t.collections.accentWord}
           />
           <p className="max-w-sm font-body text-sm leading-relaxed text-[var(--color-text-secondary)]">
-            Selecciona una línea para filtrar las piezas disponibles en el catálogo.
+            {t.collections.subtitle}
           </p>
         </div>
 

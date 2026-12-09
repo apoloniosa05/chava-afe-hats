@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { MotionConfig } from 'motion/react';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { LanguageProvider } from '@/context/LanguageContext';
 import { ToastProvider } from '@/context/ToastContext';
 import { CartProvider } from '@/context/CartContext';
 import { ToastContainer } from '@/components/ui/ToastContainer';
@@ -14,9 +15,6 @@ const OrderConfirmationPage = lazy(() =>
 );
 const PaymentFailedPage = lazy(() =>
   import('@/pages/PaymentFailedPage').then((m) => ({ default: m.PaymentFailedPage }))
-);
-const TrackOrderPage = lazy(() =>
-  import('@/pages/TrackOrderPage').then((m) => ({ default: m.TrackOrderPage }))
 );
 const AccountPage = lazy(() =>
   import('@/pages/AccountPage').then((m) => ({ default: m.AccountPage }))
@@ -42,28 +40,29 @@ function RouteFallback() {
 export function App() {
   return (
     <MotionConfig reducedMotion="user">
-      <ToastProvider>
-        <BrowserRouter>
-          <CartProvider>
-            <Suspense fallback={<RouteFallback />}>
-              <Routes>
-                <Route path="/" element={<Home />} />
-                <Route path="/checkout" element={<CheckoutPage />} />
-                <Route path="/order-confirmation" element={<OrderConfirmationPage />} />
-                <Route path="/payment-failed" element={<PaymentFailedPage />} />
-                <Route path="/track-order" element={<TrackOrderPage />} />
-                <Route path="/account" element={<AccountPage />} />
-                <Route path="/contact" element={<ContactPage />} />
-                <Route path="/faq" element={<PolicyPage forcedKey="faq" />} />
-                <Route path="/policies/:slug" element={<PolicyPage />} />
-                <Route path="/admin/*" element={<AdminPage />} />
-                <Route path="*" element={<Home />} />
-              </Routes>
-            </Suspense>
-            <ToastContainer />
-          </CartProvider>
-        </BrowserRouter>
-      </ToastProvider>
+      <LanguageProvider>
+        <ToastProvider>
+          <BrowserRouter>
+            <CartProvider>
+              <Suspense fallback={<RouteFallback />}>
+                <Routes>
+                  <Route path="/" element={<Home />} />
+                  <Route path="/checkout" element={<CheckoutPage />} />
+                  <Route path="/order-confirmation" element={<OrderConfirmationPage />} />
+                  <Route path="/payment-failed" element={<PaymentFailedPage />} />
+                  <Route path="/account" element={<AccountPage />} />
+                  <Route path="/contact" element={<ContactPage />} />
+                  <Route path="/faq" element={<PolicyPage forcedKey="faq" />} />
+                  <Route path="/policies/:slug" element={<PolicyPage />} />
+                  <Route path="/admin/*" element={<AdminPage />} />
+                  <Route path="*" element={<Home />} />
+                </Routes>
+              </Suspense>
+              <ToastContainer />
+            </CartProvider>
+          </BrowserRouter>
+        </ToastProvider>
+      </LanguageProvider>
     </MotionConfig>
   );
 }
