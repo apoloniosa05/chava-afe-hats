@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Copy, Download, Mail, Printer, RotateCcw, Truck } from 'lucide-react';
+import { Copy, Download, ExternalLink, Mail, Package, Printer, RotateCcw, Truck } from 'lucide-react';
 import { adminFetch } from '@/services/admin';
 import { useToast } from '@/context/ToastContext';
 import { useLanguage } from '@/context/LanguageContext';
@@ -7,6 +7,7 @@ import { ADMIN_TRANSLATIONS } from '@/i18n/adminTranslations';
 import { formatCents } from '@/lib/formatCurrency';
 import { Button } from '@/components/ui/Button';
 import { LogoLockup } from '@/components/ui/Logo';
+import type { ShippoRateOption } from '@/types/ecommerce';
 
 interface AdminOrder {
   id: string;
@@ -25,6 +26,10 @@ interface AdminOrder {
   total_cents: number;
   refunded_cents: number;
   actual_shipping_cost_cents: number | null;
+  shipping_provider?: string | null;
+  shippo_rate_id?: string | null;
+  selected_carrier?: string | null;
+  selected_service?: string | null;
   internal_notes: string | null;
   created_at: string;
   order_items: Array<{
@@ -37,6 +42,11 @@ interface AdminOrder {
   }>;
   shipments: Array<{
     id: string;
+    provider?: string | null;
+    shippo_transaction_id?: string | null;
+    label_url?: string | null;
+    tracking_status?: string | null;
+    tracking_status_details?: string | null;
     carrier_name: string;
     tracking_number: string;
     tracking_url: string | null;
@@ -68,6 +78,17 @@ export function OrdersTab({ role }: { role: 'owner' | 'admin' | 'fulfillment' })
   // Refund form
   const [refundDollars, setRefundDollars] = useState('');
   const [restockItems, setRestockItems] = useState(false);
+
+  // Shippo official label state
+  const [boxLengthIn, setBoxLengthIn] = useState('8');
+  const [boxWidthIn, setBoxWidthIn] = useState('8');
+  const [boxHeightIn, setBoxHeightIn] = useState('5');
+  const [boxWeightOz, setBoxWeightOz] = useState('');
+  const [shippoRates, setShippoRates] = useState<ShippoRateOption[]>([]);
+  const [chosenRateId, setChosenRateId] = useState<string | null>(null);
+  const [loadingRates, setLoadingRates] = useState(false);
+  const [buyingLabel, setBuyingLabel] = useState(false);
+  const [sendShippoEmail, setSendShippoEmail] = useState(true);
 
   const loadOrders = useCallback(async () => {
     setLoading(true);
@@ -198,6 +219,94 @@ export function OrdersTab({ role }: { role: 'owner' | 'admin' | 'fulfillment' })
     showToast({ type: 'success', title: at.orders.toasts.confirmationResent });
   };
 
+  const handleFetchShippoRates = async () => {
+    if (!selected) return;
+    setLoadingRates(true);
+    try {
+      const res = await adminFetch<{
+        rates: ShippoRateOption[];
+        selectedRateId: string | null;
+        parcel: { length: string; width: string; height: string; weight: string };
+      }>('/api/admin/orders?action=shippo-rates', {
+        method: 'POST',
+        body: JSON.stringify({
+          orderId: selected.id,
+          ...(boxLengthIn ? { lengthIn: Number(boxLengthIn) } : {}),
+          ...(boxWidthIn ? { widthIn: Number(boxWidthIn) } : {}),
+          ...(boxHeightIn ? { heightIn: Number(boxHeightIn) } : {}),
+          ...(boxWeightOz ? { weightOz: Number(boxWeightOz) } : {}),
+        }),
+      });
+      setShippoRates(res.rates);
+      setChosenRateId(res.selectedRateId ?? res.rates[0]?.rateId ?? null);
+      if (!boxWeightOz && res.parcel?.weight) {
+        setBoxWeightOz(res.parcel.weight);
+      }
+    } catch (err) {
+      showToast({
+        type: 'warning',
+        title: at.orders.toasts.shippoRatesFailed,
+        description: err instanceof Error ? err.message : at.orders.toasts.shipmentErrorDesc,
+      });
+    } finally {
+      setLoadingRates(false);
+    }
+  };
+
+  const handleBuyShippoLabel = async () => {
+    if (!selected || !chosenRateId) return;
+    const rate = shippoRates.find((r) => r.rateId === chosenRateId);
+    setBuyingLabel(true);
+    try {
+      const res = await adminFetch<{ labelUrl: string }>('/api/admin/orders?action=buy-label', {
+        method: 'POST',
+        body: JSON.stringify({
+          orderId: selected.id,
+          rateId: chosenRateId,
+          carrierName: rate?.carrier,
+          serviceName: rate?.serviceName,
+          amountCents: rate?.amountCents,
+          sendNotificationEmail: sendShippoEmail,
+        }),
+      });
+      showToast({
+        type: 'success',
+        title: at.orders.toasts.labelPurchased,
+        description: at.orders.toasts.labelPurchasedDesc,
+      });
+      setShippoRates([]);
+      if (res.labelUrl) {
+        window.open(res.labelUrl, '_blank', 'noopener,noreferrer');
+      }
+      await loadOrders();
+    } catch (err) {
+      showToast({
+        type: 'warning',
+        title: at.orders.toasts.labelFailed,
+        description: err instanceof Error ? err.message : at.orders.toasts.shipmentErrorDesc,
+      });
+    } finally {
+      setBuyingLabel(false);
+    }
+  };
+
+  const handleRefundShippoLabel = async (shipmentId: string) => {
+    try {
+      await adminFetch('/api/admin/orders?action=refund-label', {
+        method: 'POST',
+        body: JSON.stringify({ shipmentId }),
+      });
+      showToast({ type: 'info', title: at.orders.toasts.labelRefunded });
+      await loadOrders();
+    } catch (err) {
+      showToast({
+        type: 'warning',
+        title: at.orders.toasts.refundFailed,
+        description: err instanceof Error ? err.message : at.orders.toasts.shipmentErrorDesc,
+      });
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4 print:hidden">
@@ -271,6 +380,11 @@ export function OrdersTab({ role }: { role: 'owner' | 'admin' | 'fulfillment' })
                 type="button"
                 onClick={() => {
                   setSelected(o);
+                  setShippoRates([]);
+                  setChosenRateId(o.shippo_rate_id ?? null);
+                  const totalQty =
+                    o.order_items.reduce((sum, item) => sum + Number(item.quantity || 1), 0) || 1;
+                  setBoxWeightOz(String(4 + totalQty * 8));
                   setActualShippingDollars(
                     o.actual_shipping_cost_cents !== null
                       ? (o.actual_shipping_cost_cents / 100).toFixed(2)
@@ -469,6 +583,193 @@ export function OrdersTab({ role }: { role: 'owner' | 'admin' | 'fulfillment' })
                     </button>
                   ))}
                 </div>
+              </div>
+
+              {/* Shippo Official Label Purchase / Management */}
+              <div className="space-y-3 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] p-4 print:hidden">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 font-heading text-xs tracking-[0.14em]">
+                    <Package className="h-4 w-4 text-[var(--color-primary)]" />
+                    <span>{at.orders.shippo.title}</span>
+                  </div>
+                  {selected.selected_carrier && (
+                    <span className="rounded-[2px] border border-[var(--color-primary)]/40 px-2 py-0.5 text-[11px] text-[var(--color-primary-hover)]">
+                      {at.orders.shippo.customerChoice}: {selected.selected_carrier} {selected.selected_service ?? ''}
+                    </span>
+                  )}
+                </div>
+
+                {selected.shipments.some((s) => Boolean(s.label_url)) && (
+                  <div className="space-y-2">
+                    {selected.shipments
+                      .filter((s) => Boolean(s.label_url))
+                      .map((s) => (
+                        <div
+                          key={s.id}
+                          className="flex flex-wrap items-center justify-between gap-3 rounded-[2px] border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs"
+                        >
+                          <div>
+                            <p className="font-semibold text-[var(--color-text-primary)]">
+                              {at.orders.shippo.purchasedTitle} · {s.carrier_name}
+                            </p>
+                            <p className="mt-0.5 text-[var(--color-metallic)]">
+                              #{s.tracking_number}
+                              {s.tracking_status
+                                ? ` · ${at.orders.shippo.trackingStatusPrefix}: ${s.tracking_status}`
+                                : ''}
+                            </p>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            {s.label_url && (
+                              <a
+                                href={s.label_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1.5 rounded-[2px] bg-[var(--color-primary)] px-3 py-1.5 font-heading text-[11px] tracking-[0.12em] text-white hover:bg-[var(--color-primary-hover)]"
+                              >
+                                <ExternalLink className="h-3.5 w-3.5" />
+                                <span>{at.orders.shippo.openLabelPdf}</span>
+                              </a>
+                            )}
+                            {role !== 'fulfillment' &&
+                              s.shippo_transaction_id &&
+                              s.tracking_status !== 'REFUNDED' && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleRefundShippoLabel(s.id)}
+                                  className="rounded-[2px] border border-[var(--color-border)] px-2.5 py-1.5 font-heading text-[10px] tracking-[0.12em] text-[var(--color-metallic)] hover:border-red-400 hover:text-red-300 cursor-pointer"
+                                >
+                                  {at.orders.shippo.voidLabelBtn}
+                                </button>
+                              )}
+                          </div>
+                        </div>
+                      ))}
+                  </div>
+                )}
+
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  <div>
+                    <label className="mb-1 block text-[11px] text-[var(--color-metallic)]">
+                      {at.orders.shippo.lengthLabel}
+                    </label>
+                    <input
+                      type="number"
+                      step="0.5"
+                      min="1"
+                      value={boxLengthIn}
+                      onChange={(e) => setBoxLengthIn(e.target.value)}
+                      className="h-9 w-full rounded-[2px] border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] text-[var(--color-metallic)]">
+                      {at.orders.shippo.widthLabel}
+                    </label>
+                    <input
+                      type="number"
+                      step="0.5"
+                      min="1"
+                      value={boxWidthIn}
+                      onChange={(e) => setBoxWidthIn(e.target.value)}
+                      className="h-9 w-full rounded-[2px] border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] text-[var(--color-metallic)]">
+                      {at.orders.shippo.heightLabel}
+                    </label>
+                    <input
+                      type="number"
+                      step="0.5"
+                      min="1"
+                      value={boxHeightIn}
+                      onChange={(e) => setBoxHeightIn(e.target.value)}
+                      className="h-9 w-full rounded-[2px] border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] text-[var(--color-metallic)]">
+                      {at.orders.shippo.weightLabel}
+                    </label>
+                    <input
+                      type="number"
+                      step="0.5"
+                      min="1"
+                      value={boxWeightOz}
+                      onChange={(e) => setBoxWeightOz(e.target.value)}
+                      className="h-9 w-full rounded-[2px] border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 text-xs"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={loadingRates}
+                    onClick={handleFetchShippoRates}
+                  >
+                    {loadingRates ? at.orders.shippo.fetchingRatesBtn : at.orders.shippo.fetchRatesBtn}
+                  </Button>
+                  {shippoRates.length === 0 && (
+                    <span className="text-[11px] text-[var(--color-text-secondary)]">
+                      {at.orders.shippo.noRatesYet}
+                    </span>
+                  )}
+                </div>
+
+                {shippoRates.length > 0 && (
+                  <div className="space-y-2 border-t border-[var(--color-border)] pt-3">
+                    {shippoRates.map((rate) => (
+                      <label
+                        key={rate.rateId}
+                        className={`flex items-center justify-between gap-3 rounded-[2px] border p-2.5 text-xs cursor-pointer ${
+                          chosenRateId === rate.rateId
+                            ? 'border-[var(--color-primary)] bg-[var(--color-primary)]/10'
+                            : 'border-[var(--color-border)] bg-[var(--color-surface)]'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <input
+                            type="radio"
+                            name="admin_shippo_rate"
+                            checked={chosenRateId === rate.rateId}
+                            onChange={() => setChosenRateId(rate.rateId)}
+                            className="accent-[var(--color-primary)]"
+                          />
+                          <span>
+                            <strong>{rate.carrier}</strong> · {rate.serviceName}
+                            {rate.estimatedDays !== null ? ` (~${rate.estimatedDays}d)` : ''}
+                          </span>
+                        </div>
+                        <span className="font-semibold">{formatCents(rate.amountCents)}</span>
+                      </label>
+                    ))}
+
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                      <label className="flex items-center gap-2 text-xs text-[var(--color-metallic)] cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={sendShippoEmail}
+                          onChange={(e) => setSendShippoEmail(e.target.checked)}
+                          className="accent-[var(--color-primary)]"
+                        />
+                        <span>{at.orders.shippo.emailBuyerCheckbox}</span>
+                      </label>
+                      <Button
+                        type="button"
+                        variant="primary"
+                        size="sm"
+                        disabled={!chosenRateId || buyingLabel}
+                        onClick={handleBuyShippoLabel}
+                      >
+                        {buyingLabel ? at.orders.shippo.buyingLabelBtn : at.orders.shippo.buyLabelBtn}
+                      </Button>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Manual Tracking Form */}

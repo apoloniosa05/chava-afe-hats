@@ -44,9 +44,22 @@ export interface DiscountQuote {
   reason?: string;
 }
 
+export interface ShippoRateOption {
+  rateId: string;
+  shipmentId: string;
+  carrier: string;
+  serviceName: string;
+  serviceToken: string;
+  amountCents: number;
+  currency: 'USD';
+  estimatedDays: number | null;
+  durationTerms: string | null;
+}
+
 export interface ShippingQuote {
   configured: boolean;
   eligible: boolean;
+  provider?: 'manual' | 'shippo';
   ruleId: string | null;
   ruleName: string | null;
   shippingCents: number | null;
@@ -55,6 +68,11 @@ export interface ShippingQuote {
   estimatedPrepDays: number | null;
   estimatedDeliveryText: string | null;
   zone: UsZoneType | null;
+  selectedRateId?: string | null;
+  shipmentId?: string | null;
+  carrierName?: string | null;
+  serviceName?: string | null;
+  availableRates?: ShippoRateOption[];
   reason?: string;
 }
 
@@ -131,9 +149,13 @@ export interface GuestOrderDetails {
     lineTotalCents: number;
   }>;
   shipments: Array<{
+    id?: string;
+    provider?: string;
     carrierName: string;
     trackingNumber: string;
     trackingUrl: string | null;
+    labelUrl?: string | null;
+    trackingStatus?: string | null;
     shippedAt: string | null;
     estimatedDeliveryDate: string | null;
   }>;

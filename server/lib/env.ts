@@ -9,6 +9,8 @@ export interface ServerEnv {
   storeName: string;
   storeEmail: string;
   cronSecret: string;
+  shippoApiKey: string;
+  shippoWebhookSecret: string;
   commerceMode: 'demo' | 'live';
 }
 
@@ -46,6 +48,8 @@ export function getServerEnv(): ServerEnv {
     storeName: readEnv('STORE_NAME') || 'CHAVA HATS × AFE HATS',
     storeEmail: readEnv('STORE_EMAIL'),
     cronSecret: readEnv('CRON_SECRET'),
+    shippoApiKey: readEnv('SHIPPO_API_KEY'),
+    shippoWebhookSecret: readEnv('SHIPPO_WEBHOOK_SECRET'),
     commerceMode: commerceModeRaw === 'live' ? 'live' : 'demo',
   };
 }
@@ -60,4 +64,14 @@ export function getStripeMode(env: ServerEnv = getServerEnv()): 'test' | 'live' 
 
 export function isSupabaseAdminConfigured(env: ServerEnv = getServerEnv()): boolean {
   return Boolean(env.supabaseUrl && env.supabaseServiceRoleKey);
+}
+
+export function getShippoMode(env: ServerEnv = getServerEnv()): 'test' | 'live' | 'unconfigured' {
+  if (!env.shippoApiKey) return 'unconfigured';
+  if (env.shippoApiKey.startsWith('shippo_test_')) return 'test';
+  return 'live';
+}
+
+export function isShippoConfigured(env: ServerEnv = getServerEnv()): boolean {
+  return Boolean(env.shippoApiKey);
 }

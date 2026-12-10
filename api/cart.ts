@@ -31,6 +31,9 @@ export async function POST(request: Request): Promise<Response> {
       discountCode: validated.data.discountCode,
       stateCode: validated.data.state,
       zipCode: validated.data.zipCode,
+      streetAddress: validated.data.streetAddress,
+      city: validated.data.city,
+      selectedShippingRateId: validated.data.selectedShippingRateId,
     });
 
     return jsonResponse({

@@ -3,6 +3,7 @@ import {
   type EnabledShippingZones,
   type UsZoneType,
 } from './usGeo.js';
+import type { ShippoRateOption } from './shippo.js';
 
 export type ShippingRuleType =
   | 'flat_rate'
@@ -43,6 +44,7 @@ export interface ShippingCalculationInput {
 export interface ShippingQuoteResult {
   configured: boolean;
   eligible: boolean;
+  provider?: 'manual' | 'shippo';
   ruleId: string | null;
   ruleName: string | null;
   shippingCents: number | null;
@@ -51,6 +53,11 @@ export interface ShippingQuoteResult {
   estimatedPrepDays: number | null;
   estimatedDeliveryText: string | null;
   zone: UsZoneType | null;
+  selectedRateId?: string | null;
+  shipmentId?: string | null;
+  carrierName?: string | null;
+  serviceName?: string | null;
+  availableRates?: ShippoRateOption[];
   reason?: string;
 }
 

@@ -63,12 +63,15 @@ export async function POST(request: Request): Promise<Response> {
       return errorResponse('Billing address is required when different from shipping.', 400);
     }
 
-    // Server-side validation of prices, stock, promo codes, US zones, and manual shipping rules
+    // Server-side validation of prices, stock, promo codes, US zones, and shipping rules / Shippo
     const cartCheck = await validateCartAgainstDatabase({
       items: input.items,
       discountCode: input.discountCode,
       stateCode: input.shippingAddress.state,
       zipCode: input.shippingAddress.zipCode,
+      streetAddress: input.shippingAddress.streetAddress,
+      city: input.shippingAddress.city,
+      selectedShippingRateId: input.selectedShippingRateId,
     });
 
     if (!cartCheck.canCheckout) {
@@ -170,6 +173,15 @@ export async function POST(request: Request): Promise<Response> {
         shipping_rule_name: cartCheck.shipping.ruleName,
         estimated_prep_days: cartCheck.shipping.estimatedPrepDays,
         estimated_delivery_text: cartCheck.shipping.estimatedDeliveryText,
+        ...(cartCheck.shipping.provider === 'shippo'
+          ? {
+              shipping_provider: 'shippo',
+              shippo_rate_id: cartCheck.shipping.selectedRateId ?? null,
+              shippo_shipment_id: cartCheck.shipping.shipmentId ?? null,
+              selected_carrier: cartCheck.shipping.carrierName ?? null,
+              selected_service: cartCheck.shipping.serviceName ?? null,
+            }
+          : {}),
         customer_notes: input.customerNotes || null,
       })
       .select('id')

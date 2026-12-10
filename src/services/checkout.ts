@@ -72,6 +72,9 @@ export async function validateCartQuote(params: {
   discountCode?: string | null;
   state?: string | null;
   zipCode?: string | null;
+  streetAddress?: string | null;
+  city?: string | null;
+  selectedShippingRateId?: string | null;
 }): Promise<CartQuoteResponse> {
   const payload = {
     items: params.items.map((item) => ({
@@ -82,6 +85,9 @@ export async function validateCartQuote(params: {
     discountCode: params.discountCode?.trim() || null,
     state: params.state?.trim() || null,
     zipCode: params.zipCode?.trim() || null,
+    streetAddress: params.streetAddress?.trim() || null,
+    city: params.city?.trim() || null,
+    selectedShippingRateId: params.selectedShippingRateId?.trim() || null,
   };
 
   const res = await fetch('/api/cart', {
@@ -108,6 +114,7 @@ export interface CreateCheckoutPayload {
   policiesAccepted: boolean;
   customerNotes?: string;
   idempotencyKey: string;
+  selectedShippingRateId?: string | null;
   accessToken?: string | null;
 }
 
@@ -142,6 +149,7 @@ export async function createCheckoutSession(payload: CreateCheckoutPayload): Pro
       policiesAccepted: payload.policiesAccepted,
       customerNotes: payload.customerNotes ?? '',
       idempotencyKey: payload.idempotencyKey,
+      selectedShippingRateId: payload.selectedShippingRateId ?? null,
     }),
   });
 

@@ -10,6 +10,7 @@ const API_ROUTE_MAP: Record<string, string> = {
   '/api/checkout': '/api/checkout.ts',
   '/api/orders': '/api/orders.ts',
   '/api/webhooks/stripe': '/api/webhooks/stripe.ts',
+  '/api/webhooks/shippo': '/api/webhooks/shippo.ts',
   '/api/admin/auth': '/api/admin/auth.ts',
   '/api/admin/products': '/api/admin/products.ts',
   '/api/admin/orders': '/api/admin/orders.ts',

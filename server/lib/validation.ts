@@ -12,6 +12,9 @@ export const cartQuoteInputSchema = z.object({
   discountCode: z.string().trim().max(64).optional().nullable(),
   state: z.string().trim().max(4).optional().nullable(),
   zipCode: z.string().trim().max(12).optional().nullable(),
+  streetAddress: z.string().trim().max(160).optional().nullable(),
+  city: z.string().trim().max(80).optional().nullable(),
+  selectedShippingRateId: z.string().trim().max(120).optional().nullable(),
 });
 
 export const usAddressSchema = z.object({
@@ -50,6 +53,7 @@ export const checkoutInputSchema = z.object({
   }),
   customerNotes: z.string().trim().max(500).optional().default(''),
   idempotencyKey: z.string().trim().min(8).max(120),
+  selectedShippingRateId: z.string().trim().max(120).optional().nullable(),
 });
 
 export const contactInputSchema = z.object({
@@ -206,4 +210,61 @@ export const adminShippingRuleSchema = z.object({
   estimatedDeliveryText: z.string().trim().min(2).max(160),
   priority: z.number().int().min(0).max(1000).default(10),
   active: z.boolean().default(true),
+});
+
+export const adminShippoConfigSchema = z.object({
+  shipping_mode: z.enum(['manual', 'shippo']),
+  shippo_config: z.object({
+    origin_address: z.object({
+      name: z.string().trim().min(1).max(120),
+      company: z.string().trim().max(120).optional().default('CHAVA HATS x AFE HATS'),
+      street1: z.string().trim().max(160),
+      street2: z.string().trim().max(80).optional().default(''),
+      city: z.string().trim().max(80),
+      state: z
+        .string()
+        .trim()
+        .transform((v) => v.toUpperCase())
+        .refine(isValidUsStateCode, 'Select a valid U.S. origin state'),
+      zip: z
+        .string()
+        .trim()
+        .refine((v) => v === '' || isValidUsZipCode(v), 'Enter a valid U.S. ZIP code'),
+      country: z.literal('US').default('US'),
+      phone: z.string().trim().max(30).optional().default(''),
+      email: z.string().trim().max(160).optional().default(''),
+    }),
+    default_parcel: z.object({
+      length_in: z.number().min(1).max(100),
+      width_in: z.number().min(1).max(100),
+      height_in: z.number().min(1).max(100),
+      weight_oz_per_cap: z.number().min(1).max(500),
+      box_weight_oz: z.number().min(0).max(500),
+    }),
+    label_file_type: z.enum(['PDF_4x6', 'PDF']).default('PDF_4x6'),
+    allowed_carriers: z.array(z.string().trim().max(40)).default([]),
+    free_shipping_threshold_cents: z.number().int().min(0).max(10_000_000).optional().nullable(),
+    fallback_to_manual: z.boolean().default(true),
+  }),
+});
+
+export const adminShippoRatesRequestSchema = z.object({
+  orderId: z.string().uuid(),
+  lengthIn: z.number().min(1).max(100).optional(),
+  widthIn: z.number().min(1).max(100).optional(),
+  heightIn: z.number().min(1).max(100).optional(),
+  weightOz: z.number().min(1).max(1000).optional(),
+});
+
+export const adminBuyLabelSchema = z.object({
+  orderId: z.string().uuid(),
+  rateId: z.string().trim().min(4).max(120),
+  carrierName: z.string().trim().max(80).optional().nullable(),
+  serviceName: z.string().trim().max(120).optional().nullable(),
+  amountCents: z.number().int().min(0).max(1_000_000).optional().nullable(),
+  sendNotificationEmail: z.boolean().default(true),
+});
+
+export const adminRefundLabelSchema = z.object({
+  shipmentId: z.string().uuid(),
 });

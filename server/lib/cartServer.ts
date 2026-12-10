@@ -1,8 +1,14 @@
 import { evaluateDiscountCode, type DiscountCodeRecord, type DiscountEvaluationResult } from './discounts.js';
-import { getServerEnv, getStripeMode } from './env.js';
+import { getServerEnv, getStripeMode, isShippoConfigured } from './env.js';
 import { type ShippingQuoteResult, type ShippingRuleRecord } from './shipping.js';
+import {
+  fetchShippoRates,
+  hasValidShippoOrigin,
+  normalizeShippoConfig,
+  type ShippoConfig,
+} from './shippo.js';
 import { getSupabaseAdmin } from './supabase.js';
-import type { EnabledShippingZones } from './usGeo.js';
+import { isUsStateShippingEnabled, isValidUsZipCode, type EnabledShippingZones } from './usGeo.js';
 import { manualShippingProvider } from '../providers/manualShipping.js';
 
 export interface CartQuoteLineInput {
@@ -51,6 +57,8 @@ export interface StoreSettingsRecord {
     send_tracking_updates: boolean;
   };
   policies: Record<string, unknown>;
+  shipping_mode?: 'manual' | 'shippo';
+  shippo_config?: ShippoConfig;
 }
 
 export interface ServerCartValidationResult {
@@ -71,6 +79,9 @@ export async function validateCartAgainstDatabase(params: {
   discountCode?: string | null;
   stateCode?: string | null;
   zipCode?: string | null;
+  streetAddress?: string | null;
+  city?: string | null;
+  selectedShippingRateId?: string | null;
 }): Promise<ServerCartValidationResult> {
   const supabase = getSupabaseAdmin();
 
@@ -254,28 +265,144 @@ export async function validateCartAgainstDatabase(params: {
 
   const subtotalAfterDiscountCents = Math.max(0, subtotalCents - discount.discountCents);
 
+  const env = getServerEnv();
+  const shippingMode = settings.shipping_mode === 'shippo' ? 'shippo' : 'manual';
+  const shippoConfig = normalizeShippoConfig(settings.shippo_config);
+
   let shipping: ShippingQuoteResult | null = null;
   if (params.stateCode && params.stateCode.trim()) {
-    const { data: ruleRows } = await supabase
-      .from('shipping_rules')
-      .select('*')
-      .eq('active', true);
+    const zoneCheck = isUsStateShippingEnabled(params.stateCode, settings.enabled_zones);
+    const couponFreeShipping = discount.valid && discount.freeShipping;
+    const thresholdFreeShipping =
+      shippoConfig.free_shipping_threshold_cents !== null &&
+      subtotalAfterDiscountCents >= shippoConfig.free_shipping_threshold_cents;
 
-    shipping = await manualShippingProvider.quote({
-      stateCode: params.stateCode,
-      zipCode: params.zipCode ?? undefined,
-      itemCount,
-      subtotalAfterDiscountCents,
-      freeShippingCouponApplied: discount.valid && discount.freeShipping,
-      enabledZones: settings.enabled_zones,
-      rules: (ruleRows ?? []) as ShippingRuleRecord[],
-    });
+    if (
+      shippingMode === 'shippo' &&
+      isShippoConfigured(env) &&
+      hasValidShippoOrigin(shippoConfig)
+    ) {
+      if (!zoneCheck.enabled) {
+        shipping = {
+          configured: true,
+          eligible: false,
+          provider: 'shippo',
+          ruleId: null,
+          ruleName: null,
+          shippingCents: null,
+          originalShippingCents: null,
+          freeShippingApplied: false,
+          estimatedPrepDays: null,
+          estimatedDeliveryText: null,
+          zone: zoneCheck.zone,
+          reason: zoneCheck.reason,
+        };
+      } else if (!params.zipCode || !isValidUsZipCode(params.zipCode)) {
+        shipping = {
+          configured: true,
+          eligible: false,
+          provider: 'shippo',
+          ruleId: null,
+          ruleName: null,
+          shippingCents: null,
+          originalShippingCents: null,
+          freeShippingApplied: false,
+          estimatedPrepDays: null,
+          estimatedDeliveryText: null,
+          zone: zoneCheck.zone,
+          reason: 'Enter a valid 5-digit U.S. ZIP code to load live USPS/UPS shipping rates.',
+        };
+      } else {
+        try {
+          const live = await fetchShippoRates({
+            config: shippoConfig,
+            destination: {
+              street1: params.streetAddress || undefined,
+              city: params.city || undefined,
+              state: params.stateCode,
+              zip: params.zipCode,
+            },
+            itemCount,
+          });
+
+          if (live.rates.length > 0) {
+            const chosen =
+              (params.selectedShippingRateId
+                ? live.rates.find((r) => r.rateId === params.selectedShippingRateId)
+                : null) ?? live.rates[0];
+
+            const freeShippingApplied = couponFreeShipping || thresholdFreeShipping;
+            const chargedCents = freeShippingApplied ? 0 : chosen.amountCents;
+            const displayLabel = `${chosen.carrier} ${chosen.serviceName}`.trim();
+
+            shipping = {
+              configured: true,
+              eligible: true,
+              provider: 'shippo',
+              ruleId: null,
+              ruleName: displayLabel,
+              shippingCents: chargedCents,
+              originalShippingCents: chosen.amountCents,
+              freeShippingApplied,
+              estimatedPrepDays: 1,
+              estimatedDeliveryText:
+                chosen.estimatedDays !== null
+                  ? `Estimated ${chosen.estimatedDays} business day(s)`
+                  : chosen.durationTerms || 'Carrier transit estimate shown at checkout',
+              zone: zoneCheck.zone,
+              selectedRateId: chosen.rateId,
+              shipmentId: live.shipmentId,
+              carrierName: chosen.carrier,
+              serviceName: chosen.serviceName,
+              availableRates: live.rates.slice(0, 6),
+            };
+          }
+        } catch (shippoErr) {
+          console.error('[cartServer] Live Shippo rate fetch failed:', shippoErr);
+        }
+      }
+    }
+
+    if (!shipping && (shippingMode === 'manual' || shippoConfig.fallback_to_manual)) {
+      const { data: ruleRows } = await supabase
+        .from('shipping_rules')
+        .select('*')
+        .eq('active', true);
+
+      const manualQuote = await manualShippingProvider.quote({
+        stateCode: params.stateCode,
+        zipCode: params.zipCode ?? undefined,
+        itemCount,
+        subtotalAfterDiscountCents,
+        freeShippingCouponApplied: couponFreeShipping,
+        enabledZones: settings.enabled_zones,
+        rules: (ruleRows ?? []) as ShippingRuleRecord[],
+      });
+      shipping = {
+        ...manualQuote,
+        provider: 'manual',
+      };
+    } else if (!shipping) {
+      shipping = {
+        configured: false,
+        eligible: false,
+        provider: 'shippo',
+        ruleId: null,
+        ruleName: null,
+        shippingCents: null,
+        originalShippingCents: null,
+        freeShippingApplied: false,
+        estimatedPrepDays: null,
+        estimatedDeliveryText: null,
+        zone: zoneCheck.zone,
+        reason: 'Live carrier rates are temporarily unavailable for this address.',
+      };
+    }
   }
 
   const shippingCents = shipping?.eligible && shipping.shippingCents !== null ? shipping.shippingCents : 0;
   const totalBeforeTaxCents = subtotalAfterDiscountCents + shippingCents;
 
-  const env = getServerEnv();
   const stripeMode = getStripeMode(env);
 
   let checkoutBlockReason: string | null = null;

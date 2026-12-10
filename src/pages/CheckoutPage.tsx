@@ -42,6 +42,7 @@ export function CheckoutPage() {
   const [policiesAccepted, setPoliciesAccepted] = useState(false);
 
   const [promoInput, setPromoInput] = useState(discountCode);
+  const [selectedRateId, setSelectedRateId] = useState<string | null>(null);
   const [quote, setQuote] = useState<CartQuoteResponse | null>(null);
   const [quoteError, setQuoteError] = useState<string | null>(null);
   const [isQuoting, setIsQuoting] = useState(false);
@@ -84,28 +85,47 @@ export function CheckoutPage() {
     setIsQuoting(true);
     setQuoteError(null);
 
-    validateCartQuote({
-      items,
-      discountCode: discountCode || null,
-      state: shippingAddress.state,
-      zipCode: shippingAddress.zipCode,
-    })
-      .then((res) => {
-        if (!cancelled) setQuote(res);
+    const timer = window.setTimeout(() => {
+      validateCartQuote({
+        items,
+        discountCode: discountCode || null,
+        state: shippingAddress.state,
+        zipCode: shippingAddress.zipCode,
+        streetAddress: shippingAddress.streetAddress,
+        city: shippingAddress.city,
+        selectedShippingRateId: selectedRateId,
       })
-      .catch((err) => {
-        if (!cancelled) {
-          setQuoteError(err instanceof Error ? err.message : 'Unable to calculate order quote.');
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setIsQuoting(false);
-      });
+        .then((res) => {
+          if (!cancelled) {
+            setQuote(res);
+            if (res.shipping?.selectedRateId && res.shipping.selectedRateId !== selectedRateId) {
+              setSelectedRateId(res.shipping.selectedRateId);
+            }
+          }
+        })
+        .catch((err) => {
+          if (!cancelled) {
+            setQuoteError(err instanceof Error ? err.message : 'Unable to calculate order quote.');
+          }
+        })
+        .finally(() => {
+          if (!cancelled) setIsQuoting(false);
+        });
+    }, 300);
 
     return () => {
       cancelled = true;
+      window.clearTimeout(timer);
     };
-  }, [items, discountCode, shippingAddress.state, shippingAddress.zipCode]);
+  }, [
+    items,
+    discountCode,
+    shippingAddress.state,
+    shippingAddress.zipCode,
+    shippingAddress.streetAddress,
+    shippingAddress.city,
+    selectedRateId,
+  ]);
 
   const handleApplyPromo = () => {
     setDiscountCode(promoInput.trim().toUpperCase());
@@ -179,6 +199,7 @@ export function CheckoutPage() {
         policiesAccepted,
         customerNotes,
         idempotencyKey,
+        selectedShippingRateId: quote?.shipping?.selectedRateId ?? selectedRateId,
         accessToken,
       });
 
@@ -476,34 +497,86 @@ export function CheckoutPage() {
                   </div>
 
                   {quote?.shipping && (
-                    <div
-                      className={`mt-5 flex items-start gap-3 rounded-[2px] border p-3.5 text-xs ${
-                        quote.shipping.eligible
-                          ? 'border-[var(--color-border)] bg-[var(--color-background)] text-[var(--color-metallic)]'
-                          : 'border-[var(--color-primary)] bg-[var(--color-primary)]/10 text-[var(--color-text-primary)]'
-                      }`}
-                    >
-                      <Truck className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-primary)]" />
-                      <div>
-                        {quote.shipping.eligible ? (
-                          <>
-                            <p className="font-semibold text-[var(--color-text-primary)]">
-                              {quote.shipping.ruleName} —{' '}
-                              {quote.shipping.shippingCents === 0
-                                ? t.checkout.free
-                                : formatCents(quote.shipping.shippingCents ?? 0)}
-                            </p>
-                            <p className="mt-0.5 text-[var(--color-text-secondary)]">
-                              {t.checkout.prepDays(
-                                quote.shipping.estimatedPrepDays ?? 0,
-                                quote.shipping.estimatedDeliveryText ?? ''
-                              )}
-                            </p>
-                          </>
-                        ) : (
-                          <p>{quote.shipping.reason}</p>
-                        )}
-                      </div>
+                    <div className="mt-5 space-y-3">
+                      {quote.shipping.eligible &&
+                      quote.shipping.availableRates &&
+                      quote.shipping.availableRates.length > 0 ? (
+                        <div className="space-y-2">
+                          <p className="font-heading text-[11px] font-semibold tracking-[0.14em] text-[var(--color-metallic)]">
+                            {t.checkout.selectServiceTitle}
+                          </p>
+                          <div className="space-y-2">
+                            {quote.shipping.availableRates.map((rate) => {
+                              const isSelected =
+                                (quote.shipping?.selectedRateId ?? selectedRateId) === rate.rateId;
+                              const isFree = quote.shipping?.freeShippingApplied;
+                              return (
+                                <label
+                                  key={rate.rateId}
+                                  className={`flex items-center justify-between gap-3 rounded-[2px] border p-3.5 text-xs transition-colors cursor-pointer ${
+                                    isSelected
+                                      ? 'border-[var(--color-primary)] bg-[var(--color-primary)]/10 text-[var(--color-text-primary)]'
+                                      : 'border-[var(--color-border)] bg-[var(--color-background)] text-[var(--color-metallic)] hover:border-[var(--color-metallic)]'
+                                  }`}
+                                >
+                                  <div className="flex items-center gap-3">
+                                    <input
+                                      type="radio"
+                                      name="shippo_rate"
+                                      checked={isSelected}
+                                      onChange={() => setSelectedRateId(rate.rateId)}
+                                      className="accent-[var(--color-primary)]"
+                                    />
+                                    <div>
+                                      <p className="font-semibold text-[var(--color-text-primary)]">
+                                        {rate.carrier} · {rate.serviceName}
+                                      </p>
+                                      {rate.estimatedDays !== null && (
+                                        <p className="text-[11px] text-[var(--color-text-secondary)]">
+                                          {t.checkout.estimatedBusinessDays(rate.estimatedDays)}
+                                        </p>
+                                      )}
+                                    </div>
+                                  </div>
+                                  <span className="font-semibold text-[var(--color-text-primary)]">
+                                    {isFree ? t.checkout.free : formatCents(rate.amountCents)}
+                                  </span>
+                                </label>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ) : (
+                        <div
+                          className={`flex items-start gap-3 rounded-[2px] border p-3.5 text-xs ${
+                            quote.shipping.eligible
+                              ? 'border-[var(--color-border)] bg-[var(--color-background)] text-[var(--color-metallic)]'
+                              : 'border-[var(--color-primary)] bg-[var(--color-primary)]/10 text-[var(--color-text-primary)]'
+                          }`}
+                        >
+                          <Truck className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-primary)]" />
+                          <div>
+                            {quote.shipping.eligible ? (
+                              <>
+                                <p className="font-semibold text-[var(--color-text-primary)]">
+                                  {quote.shipping.ruleName} —{' '}
+                                  {quote.shipping.shippingCents === 0
+                                    ? t.checkout.free
+                                    : formatCents(quote.shipping.shippingCents ?? 0)}
+                                </p>
+                                <p className="mt-0.5 text-[var(--color-text-secondary)]">
+                                  {t.checkout.prepDays(
+                                    quote.shipping.estimatedPrepDays ?? 0,
+                                    quote.shipping.estimatedDeliveryText ?? ''
+                                  )}
+                                </p>
+                              </>
+                            ) : (
+                              <p>{quote.shipping.reason}</p>
+                            )}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>

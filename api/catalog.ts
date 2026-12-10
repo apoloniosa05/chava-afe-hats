@@ -1,5 +1,6 @@
-import { getServerEnv, getStripeMode, isSupabaseAdminConfigured } from '../server/lib/env.js';
+import { getServerEnv, getShippoMode, getStripeMode, isShippoConfigured, isSupabaseAdminConfigured } from '../server/lib/env.js';
 import { errorResponse, jsonResponse } from '../server/lib/http.js';
+import { hasValidShippoOrigin, normalizeShippoConfig } from '../server/lib/shippo.js';
 import { getSupabaseAdmin } from '../server/lib/supabase.js';
 
 interface CatalogVariantRow {
@@ -43,18 +44,22 @@ export async function GET(request: Request): Promise<Response> {
 
     if (include === 'settings') {
       const env = getServerEnv();
-      const { data: settings, error: setErr } = await supabase
+      const { data: settingsRow, error: setErr } = await supabase
         .from('store_settings')
-        .select(
-          'store_name, logo_url, contact_email, support_phone, business_address, currency, commerce_live_enabled, enabled_zones, stripe_tax_enabled, policies'
-        )
+        .select('*')
         .eq('id', 'default')
         .single();
 
-      if (setErr) {
+      if (setErr || !settingsRow) {
         console.error('[api/catalog] Failed to load settings:', setErr);
         return errorResponse('Unable to load store settings', 500);
       }
+
+      const rawSettings = settingsRow as Record<string, unknown>;
+      const shippingMode = rawSettings.shipping_mode === 'shippo' ? 'shippo' : 'manual';
+      const shippoConfig = normalizeShippoConfig(rawSettings.shippo_config);
+      const shippoReady =
+        shippingMode === 'shippo' && isShippoConfigured(env) && hasValidShippoOrigin(shippoConfig);
 
       const { count: shippingRulesCount } = await supabase
         .from('shipping_rules')
@@ -65,8 +70,22 @@ export async function GET(request: Request): Promise<Response> {
         configured: true,
         stripeConfigured: getStripeMode(env) !== 'unconfigured',
         stripeMode: getStripeMode(env),
-        shippingConfigured: (shippingRulesCount ?? 0) > 0,
-        settings,
+        shippoMode: getShippoMode(env),
+        shippingMode,
+        shippingConfigured: (shippingRulesCount ?? 0) > 0 || shippoReady,
+        settings: {
+          store_name: rawSettings.store_name,
+          logo_url: rawSettings.logo_url,
+          contact_email: rawSettings.contact_email,
+          support_phone: rawSettings.support_phone,
+          business_address: rawSettings.business_address,
+          currency: rawSettings.currency,
+          commerce_live_enabled: rawSettings.commerce_live_enabled,
+          enabled_zones: rawSettings.enabled_zones,
+          stripe_tax_enabled: rawSettings.stripe_tax_enabled,
+          policies: rawSettings.policies,
+          shipping_mode: shippingMode,
+        },
       });
     }
 

@@ -1,8 +1,14 @@
 import { requireAdmin } from '../../server/lib/adminAuth.js';
 import { writeAuditLog } from '../../server/lib/audit.js';
+import { getShippoMode } from '../../server/lib/env.js';
 import { errorResponse, jsonResponse, parseJsonBody } from '../../server/lib/http.js';
+import { normalizeShippoConfig } from '../../server/lib/shippo.js';
 import { getSupabaseAdmin } from '../../server/lib/supabase.js';
-import { adminDiscountSchema, adminShippingRuleSchema } from '../../server/lib/validation.js';
+import {
+  adminDiscountSchema,
+  adminShippingRuleSchema,
+  adminShippoConfigSchema,
+} from '../../server/lib/validation.js';
 
 async function getDashboardPayload() {
   const supabase = getSupabaseAdmin();
@@ -239,10 +245,17 @@ export async function GET(request: Request): Promise<Response> {
       case 'shipping': {
         const [{ data: rules, error }, { data: settings }] = await Promise.all([
           supabase.from('shipping_rules').select('*').order('priority', { ascending: true }),
-          supabase.from('store_settings').select('enabled_zones').eq('id', 'default').single(),
+          supabase.from('store_settings').select('*').eq('id', 'default').single(),
         ]);
         if (error) return errorResponse('Failed to load shipping rules', 500);
-        return jsonResponse({ rules: rules ?? [], enabledZones: settings?.enabled_zones ?? {} });
+        const s = (settings ?? {}) as Record<string, unknown>;
+        return jsonResponse({
+          rules: rules ?? [],
+          enabledZones: s.enabled_zones ?? {},
+          shippingMode: s.shipping_mode === 'shippo' ? 'shippo' : 'manual',
+          shippoConfig: normalizeShippoConfig(s.shippo_config),
+          shippoMode: getShippoMode(),
+        });
       }
 
       case 'settings': {
@@ -428,6 +441,36 @@ export async function PATCH(request: Request): Promise<Response> {
     if (!parsedBody.ok) return parsedBody.response;
     const supabase = getSupabaseAdmin();
     const body = parsedBody.data as Record<string, unknown>;
+
+    if (resource === 'shipping-config') {
+      const parsed = adminShippoConfigSchema.safeParse(parsedBody.data);
+      if (!parsed.success) {
+        return errorResponse(parsed.error.issues[0]?.message ?? 'Invalid Shippo configuration', 400);
+      }
+      const { data, error } = await supabase
+        .from('store_settings')
+        .update({
+          shipping_mode: parsed.data.shipping_mode,
+          shippo_config: parsed.data.shippo_config,
+        })
+        .eq('id', 'default')
+        .select('*')
+        .single();
+
+      if (error) return errorResponse(error.message, 400);
+
+      await writeAuditLog({
+        request,
+        actorUserId: auth.admin.authUserId,
+        actorEmail: auth.admin.email,
+        action: 'shippo_config_updated',
+        resourceType: 'store_settings',
+        resourceId: 'default',
+        changes: parsed.data,
+      });
+
+      return jsonResponse({ settings: data });
+    }
 
     if (resource === 'settings' || resource === 'shipping-zones') {
       const allowed: Record<string, unknown> = {};

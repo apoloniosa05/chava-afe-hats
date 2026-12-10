@@ -9,15 +9,25 @@ import {
   buildTrackingAddedEmail,
   type OrderEmailContext,
 } from '../../server/lib/emailTemplates.js';
-import { getServerEnv } from '../../server/lib/env.js';
+import { getServerEnv, isShippoConfigured } from '../../server/lib/env.js';
 import { errorResponse, jsonResponse, parseJsonBody } from '../../server/lib/http.js';
 import { ordersToCsv } from '../../server/lib/orders.js';
+import {
+  fetchShippoRates,
+  hasValidShippoOrigin,
+  normalizeShippoConfig,
+  purchaseShippoLabel,
+  refundShippoTransaction,
+} from '../../server/lib/shippo.js';
 import { getStripeClient } from '../../server/lib/stripe.js';
 import { getSupabaseAdmin } from '../../server/lib/supabase.js';
 import {
+  adminBuyLabelSchema,
   adminOrderPatchSchema,
+  adminRefundLabelSchema,
   adminRefundSchema,
   adminShipmentSchema,
+  adminShippoRatesRequestSchema,
 } from '../../server/lib/validation.js';
 
 async function loadAdminOrderEmailContext(orderId: string): Promise<OrderEmailContext | null> {
@@ -289,7 +299,9 @@ export async function POST(request: Request): Promise<Response> {
     const action = url.searchParams.get('action');
 
     const requiredRoles =
-      action === 'refund' ? (['owner', 'admin'] as const) : (['owner', 'admin', 'fulfillment'] as const);
+      action === 'refund' || action === 'refund-label'
+        ? (['owner', 'admin'] as const)
+        : (['owner', 'admin', 'fulfillment'] as const);
     const auth = await requireAdmin(request, [...requiredRoles]);
     if (!auth.ok) return auth.response;
 
@@ -525,6 +537,211 @@ export async function POST(request: Request): Promise<Response> {
       });
 
       return jsonResponse({ result: res });
+    }
+
+    if (action === 'shippo-rates') {
+      if (!isShippoConfigured()) {
+        return errorResponse('SHIPPO_API_KEY is not configured on the server.', 503);
+      }
+
+      const parsed = adminShippoRatesRequestSchema.safeParse(parsedBody.data);
+      if (!parsed.success) {
+        return errorResponse(parsed.error.issues[0]?.message ?? 'Invalid rate request', 400);
+      }
+
+      const input = parsed.data;
+      const [{ data: order }, { data: settingsRow }] = await Promise.all([
+        supabase.from('orders').select('*, order_items(quantity)').eq('id', input.orderId).single(),
+        supabase.from('store_settings').select('*').eq('id', 'default').single(),
+      ]);
+
+      if (!order) return errorResponse('Order not found', 404);
+      const shippoConfig = normalizeShippoConfig((settingsRow as Record<string, unknown> | null)?.shippo_config);
+      if (!hasValidShippoOrigin(shippoConfig)) {
+        return errorResponse(
+          'Configure your Shippo U.S. origin address in Admin → Shipping first.',
+          400
+        );
+      }
+
+      const addr = (order.shipping_address ?? {}) as Record<string, string>;
+      const itemsList = (order.order_items as Array<{ quantity?: number }> | undefined) ?? [];
+      const itemCount = itemsList.reduce((sum, i) => sum + Number(i.quantity ?? 1), 0) || 1;
+
+      const live = await fetchShippoRates({
+        config: shippoConfig,
+        destination: {
+          name: `${order.customer_first_name} ${order.customer_last_name}`.trim(),
+          street1: addr.streetAddress,
+          street2: addr.apartment || undefined,
+          city: addr.city,
+          state: addr.state || 'CA',
+          zip: addr.zipCode || '90001',
+          phone: order.customer_phone,
+          email: order.customer_email,
+        },
+        itemCount,
+        parcelOverride: {
+          lengthIn: input.lengthIn,
+          widthIn: input.widthIn,
+          heightIn: input.heightIn,
+          weightOz: input.weightOz,
+        },
+      });
+
+      return jsonResponse({
+        shipmentId: live.shipmentId,
+        parcel: live.parcel,
+        rates: live.rates,
+        selectedRateId: (order.shippo_rate_id as string | null) ?? live.rates[0]?.rateId ?? null,
+      });
+    }
+
+    if (action === 'buy-label') {
+      if (!isShippoConfigured()) {
+        return errorResponse('SHIPPO_API_KEY is not configured on the server.', 503);
+      }
+
+      const parsed = adminBuyLabelSchema.safeParse(parsedBody.data);
+      if (!parsed.success) {
+        return errorResponse(parsed.error.issues[0]?.message ?? 'Invalid label purchase payload', 400);
+      }
+
+      const input = parsed.data;
+      const [{ data: order }, { data: settingsRow }] = await Promise.all([
+        supabase.from('orders').select('id, order_number').eq('id', input.orderId).single(),
+        supabase.from('store_settings').select('*').eq('id', 'default').single(),
+      ]);
+
+      if (!order) return errorResponse('Order not found', 404);
+      const shippoConfig = normalizeShippoConfig((settingsRow as Record<string, unknown> | null)?.shippo_config);
+
+      const label = await purchaseShippoLabel({
+        rateId: input.rateId,
+        labelFileType: shippoConfig.label_file_type,
+        metadata: `Order ${String(order.order_number)} (${input.orderId})`,
+      });
+
+      const costCents = label.amountCents ?? input.amountCents ?? null;
+      const carrierLabel = [
+        input.carrierName || label.carrier,
+        input.serviceName || label.serviceName,
+      ]
+        .filter(Boolean)
+        .join(' ');
+
+      const { data: shipment, error: shipErr } = await supabase
+        .from('shipments')
+        .insert({
+          order_id: input.orderId,
+          provider: 'shippo',
+          shippo_transaction_id: label.transactionId,
+          shippo_rate_id: label.rateId,
+          label_url: label.labelUrl,
+          tracking_status: label.trackingStatus ?? 'PRE_TRANSIT',
+          carrier_name: carrierLabel || 'USPS',
+          tracking_number: label.trackingNumber,
+          tracking_url: label.trackingUrl,
+          shipped_at: new Date().toISOString(),
+          actual_shipping_cost_cents: costCents,
+          created_by: auth.admin.authUserId,
+        })
+        .select('*')
+        .single();
+
+      if (shipErr || !shipment) {
+        return errorResponse(shipErr?.message ?? 'Failed to save Shippo shipment record', 400);
+      }
+
+      await supabase
+        .from('orders')
+        .update({
+          order_status: 'shipped',
+          ...(costCents !== null ? { actual_shipping_cost_cents: costCents } : {}),
+        })
+        .eq('id', input.orderId);
+
+      let emailResult: { sent: boolean; error?: string } | null = null;
+      if (input.sendNotificationEmail) {
+        const ctx = await loadAdminOrderEmailContext(input.orderId);
+        if (ctx) {
+          const tpl = buildTrackingAddedEmail(ctx);
+          emailResult = await sendTrackedEmail({
+            idempotencyKey: `tracking_${input.orderId}_${label.trackingNumber}`,
+            orderId: input.orderId,
+            recipientEmail: ctx.customerEmail,
+            templateType: 'tracking_added',
+            subject: tpl.subject,
+            html: tpl.html,
+          });
+          if (emailResult.sent) {
+            await supabase
+              .from('shipments')
+              .update({ notification_sent_at: new Date().toISOString() })
+              .eq('id', shipment.id);
+          }
+        }
+      }
+
+      await writeAuditLog({
+        request,
+        actorUserId: auth.admin.authUserId,
+        actorEmail: auth.admin.email,
+        action: 'shippo_label_purchased',
+        resourceType: 'shipments',
+        resourceId: String(shipment.id),
+        changes: {
+          orderId: input.orderId,
+          transactionId: label.transactionId,
+          trackingNumber: label.trackingNumber,
+          costCents,
+        },
+      });
+
+      return jsonResponse({ shipment, labelUrl: label.labelUrl, emailResult }, 201);
+    }
+
+    if (action === 'refund-label') {
+      if (!isShippoConfigured()) {
+        return errorResponse('SHIPPO_API_KEY is not configured on the server.', 503);
+      }
+
+      const parsed = adminRefundLabelSchema.safeParse(parsedBody.data);
+      if (!parsed.success) {
+        return errorResponse(parsed.error.issues[0]?.message ?? 'Invalid label refund payload', 400);
+      }
+
+      const { data: shipment } = await supabase
+        .from('shipments')
+        .select('id, order_id, shippo_transaction_id')
+        .eq('id', parsed.data.shipmentId)
+        .single();
+
+      if (!shipment || !shipment.shippo_transaction_id) {
+        return errorResponse('Shippo transaction not found for this shipment.', 404);
+      }
+
+      const refundRes = await refundShippoTransaction(String(shipment.shippo_transaction_id));
+
+      await supabase
+        .from('shipments')
+        .update({
+          tracking_status: 'REFUNDED',
+          tracking_status_details: `Refund ${refundRes.status} (${refundRes.objectId})`,
+        })
+        .eq('id', shipment.id);
+
+      await writeAuditLog({
+        request,
+        actorUserId: auth.admin.authUserId,
+        actorEmail: auth.admin.email,
+        action: 'shippo_label_refunded',
+        resourceType: 'shipments',
+        resourceId: String(shipment.id),
+        changes: refundRes,
+      });
+
+      return jsonResponse({ refund: refundRes });
     }
 
     return errorResponse('Unsupported order action', 400);
