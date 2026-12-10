@@ -420,6 +420,26 @@ export const ADMIN_TRANSLATIONS = {
       verifyActivate: 'VERIFY & ACTIVATE',
       auditTitle: 'RECENT ADMIN AUDIT LOGS',
       systemActor: 'system',
+      emailCard: {
+        title: 'RESEND — BRANDED AUTOMATED EMAILS',
+        subtitle:
+          'Automatic order confirmation, Stripe receipt, Shippo tracking, refund, and new-sale alert emails with your custom brand banner.',
+        configuredBadge: 'RESEND CONNECTED',
+        unconfiguredBadge: 'RESEND NOT CONFIGURED',
+        fromLabel: 'ACTIVE SENDER (STORE_EMAIL)',
+        fromMissing: 'Not set in Vercel (e.g. orders@afehats.com)',
+        bannerPreviewLabel: 'CUSTOMER EMAIL HERO BANNER PREVIEW',
+        bannerPreviewAlt: 'AFE HATS × CHAVA HATS Thank You Email Banner',
+        testRecipientLabel: 'SEND TEST EMAIL TO',
+        testRecipientPlaceholder: 'afehats01@gmail.com',
+        sendTestBtn: 'SEND TEST EMAIL',
+        sendingTestBtn: 'SENDING...',
+        vercelHint:
+          'Verify afehats.com in Resend → Domains, then set RESEND_API_KEY and STORE_EMAIL (e.g. orders@afehats.com) in Vercel Production env vars and redeploy.',
+        testSentTitle: 'TEST EMAIL SENT',
+        testSentDesc: (email: string) => `Preview email delivered via Resend to ${email}.`,
+        testErrorTitle: 'RESEND ERROR',
+      },
       toasts: {
         settingsSaved: 'SETTINGS SAVED',
         taxUpdated: 'TAX REGISTRATION UPDATED',
@@ -855,6 +875,26 @@ export const ADMIN_TRANSLATIONS = {
       verifyActivate: 'VERIFICAR Y ACTIVAR',
       auditTitle: 'REGISTRO RECIENTE DE AUDITORÍA ADMIN',
       systemActor: 'sistema',
+      emailCard: {
+        title: 'RESEND — CORREOS AUTOMÁTICOS CON TU MARCA',
+        subtitle:
+          'Envío automático de confirmación de compra, recibo, guía de rastreo Shippo, reembolsos y alertas de nueva venta con tu banner oficial.',
+        configuredBadge: 'RESEND CONECTADO',
+        unconfiguredBadge: 'RESEND SIN CONFIGURAR',
+        fromLabel: 'REMITENTE ACTIVO (STORE_EMAIL)',
+        fromMissing: 'Sin configurar en Vercel (ej. orders@afehats.com)',
+        bannerPreviewLabel: 'VISTA PREVIA DEL BANNER OFICIAL EN CORREOS',
+        bannerPreviewAlt: 'Banner de agradecimiento AFE HATS × CHAVA HATS',
+        testRecipientLabel: 'ENVIAR CORREO DE PRUEBA A',
+        testRecipientPlaceholder: 'afehats01@gmail.com',
+        sendTestBtn: 'ENVIAR CORREO DE PRUEBA',
+        sendingTestBtn: 'ENVIANDO...',
+        vercelHint:
+          'Verifica afehats.com en Resend → Domains, agrega RESEND_API_KEY y STORE_EMAIL (ej. orders@afehats.com) en Vercel (Production) y haz Redeploy.',
+        testSentTitle: 'CORREO DE PRUEBA ENVIADO',
+        testSentDesc: (email: string) => `Correo de vista previa enviado vía Resend a ${email}.`,
+        testErrorTitle: 'ERROR DE RESEND',
+      },
       toasts: {
         settingsSaved: 'CONFIGURACIÓN GUARDADA',
         taxUpdated: 'REGISTRO FISCAL ACTUALIZADO',

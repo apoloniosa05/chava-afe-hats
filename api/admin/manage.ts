@@ -1,6 +1,8 @@
 import { requireAdmin } from '../../server/lib/adminAuth.js';
 import { writeAuditLog } from '../../server/lib/audit.js';
-import { getShippoMode } from '../../server/lib/env.js';
+import { sendTrackedEmail } from '../../server/lib/email.js';
+import { buildTestPreviewEmail } from '../../server/lib/emailTemplates.js';
+import { getServerEnv, getShippoMode } from '../../server/lib/env.js';
 import { errorResponse, jsonResponse, parseJsonBody } from '../../server/lib/http.js';
 import { normalizeShippoConfig } from '../../server/lib/shippo.js';
 import { getSupabaseAdmin } from '../../server/lib/supabase.js';
@@ -265,7 +267,16 @@ export async function GET(request: Request): Promise<Response> {
           .eq('id', 'default')
           .single();
         if (error) return errorResponse('Failed to load store settings', 500);
-        return jsonResponse({ settings: data });
+        const env = getServerEnv();
+        return jsonResponse({
+          settings: data,
+          emailStatus: {
+            configured: Boolean(env.resendApiKey && env.storeEmail),
+            hasApiKey: Boolean(env.resendApiKey),
+            fromEmail: env.storeEmail || null,
+            storeName: env.storeName,
+          },
+        });
       }
 
       case 'tax': {
@@ -421,6 +432,84 @@ export async function POST(request: Request): Promise<Response> {
       });
 
       return jsonResponse({ rule: data }, s.id ? 200 : 201);
+    }
+
+    if (resource === 'test-email') {
+      const body = (parsedBody.data ?? {}) as { toEmail?: string };
+      const toEmail = String(body.toEmail || auth.admin.email || '').trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(toEmail)) {
+        return errorResponse('Enter a valid recipient email address.', 400);
+      }
+
+      const env = getServerEnv();
+      const [{ data: settingsRow }, { data: productRows }] = await Promise.all([
+        supabase.from('store_settings').select('store_name, contact_email').eq('id', 'default').single(),
+        supabase
+          .from('products')
+          .select('name, sku, price_cents, product_images(image_url, is_primary, sort_order)')
+          .eq('status', 'active')
+          .order('sort_order', { ascending: true })
+          .limit(1),
+      ]);
+
+      const firstProduct = productRows?.[0] as
+        | {
+            name?: string;
+            sku?: string;
+            price_cents?: number;
+            product_images?: Array<{ image_url?: string; is_primary?: boolean; sort_order?: number }>;
+          }
+        | undefined;
+
+      const sortedImages = [...(firstProduct?.product_images ?? [])].sort((a, b) => {
+        if (a.is_primary && !b.is_primary) return -1;
+        if (!a.is_primary && b.is_primary) return 1;
+        return Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0);
+      });
+
+      const tpl = buildTestPreviewEmail({
+        storeName: String(settingsRow?.store_name || env.storeName || 'CHAVA HATS × AFE HATS'),
+        storeEmail: String(env.storeEmail || settingsRow?.contact_email || ''),
+        appUrl: env.appUrl,
+        recipientEmail: toEmail,
+        sampleProduct: firstProduct?.name
+          ? {
+              name: String(firstProduct.name),
+              sku: String(firstProduct.sku || 'AFE-001'),
+              priceCents: Number(firstProduct.price_cents ?? 6000),
+              imageUrl: sortedImages[0]?.image_url ?? null,
+            }
+          : undefined,
+      });
+
+      const result = await sendTrackedEmail({
+        idempotencyKey: `admin_test_email_${Date.now()}`,
+        recipientEmail: toEmail,
+        templateType: 'order_confirmed',
+        subject: tpl.subject,
+        html: tpl.html,
+      });
+
+      if (!result.sent) {
+        return errorResponse(result.error || 'Failed to send test email via Resend.', 400);
+      }
+
+      await writeAuditLog({
+        request,
+        actorUserId: auth.admin.authUserId,
+        actorEmail: auth.admin.email,
+        action: 'test_email_sent',
+        resourceType: 'email_logs',
+        resourceId: result.providerMessageId || toEmail,
+        changes: { toEmail, fromEmail: env.storeEmail },
+      });
+
+      return jsonResponse({
+        sent: true,
+        toEmail,
+        fromEmail: env.storeEmail,
+        providerMessageId: result.providerMessageId ?? null,
+      });
     }
 
     return errorResponse('Unsupported POST resource', 400);

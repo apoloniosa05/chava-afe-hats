@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { ShieldCheck } from 'lucide-react';
+import { Mail, Send, ShieldCheck } from 'lucide-react';
 import { adminFetch } from '@/services/admin';
 import { useToast } from '@/context/ToastContext';
 import { useLanguage } from '@/context/LanguageContext';
@@ -20,12 +20,22 @@ interface TaxReport {
   }>;
 }
 
+interface EmailStatus {
+  configured: boolean;
+  hasApiKey: boolean;
+  fromEmail: string | null;
+  storeName: string;
+}
+
 export function SettingsTab({ hasMfaEnrolled }: { hasMfaEnrolled: boolean }) {
   const { showToast } = useToast();
   const { language } = useLanguage();
   const at = ADMIN_TRANSLATIONS[language];
   const locale = language === 'es' ? 'es-MX' : 'en-US';
   const [settings, setSettings] = useState<Record<string, unknown> | null>(null);
+  const [emailStatus, setEmailStatus] = useState<EmailStatus | null>(null);
+  const [testEmailTo, setTestEmailTo] = useState('');
+  const [sendingTestEmail, setSendingTestEmail] = useState(false);
   const [taxReport, setTaxReport] = useState<TaxReport | null>(null);
   const [auditLogs, setAuditLogs] = useState<Array<Record<string, unknown>>>([]);
   const [newRegState, setNewRegState] = useState('CA');
@@ -38,11 +48,20 @@ export function SettingsTab({ hasMfaEnrolled }: { hasMfaEnrolled: boolean }) {
 
   const loadAll = useCallback(async () => {
     const [setRes, taxRes, auditRes] = await Promise.all([
-      adminFetch<{ settings: Record<string, unknown> }>('/api/admin/manage?resource=settings'),
+      adminFetch<{ settings: Record<string, unknown>; emailStatus?: EmailStatus }>(
+        '/api/admin/manage?resource=settings'
+      ),
       adminFetch<TaxReport>('/api/admin/manage?resource=tax'),
       adminFetch<{ auditLogs: Array<Record<string, unknown>> }>('/api/admin/manage?resource=audit'),
     ]);
     setSettings(setRes.settings);
+    if (setRes.emailStatus) setEmailStatus(setRes.emailStatus);
+    const defaultRecipient = String(
+      setRes.settings?.admin_notification_email || setRes.settings?.contact_email || ''
+    ).trim();
+    if (defaultRecipient) {
+      setTestEmailTo((prev) => prev || defaultRecipient);
+    }
     setTaxReport(taxRes);
     setAuditLogs(auditRes.auditLogs);
   }, []);
@@ -60,6 +79,34 @@ export function SettingsTab({ hasMfaEnrolled }: { hasMfaEnrolled: boolean }) {
     });
     showToast({ type: 'success', title: at.settings.toasts.settingsSaved });
     await loadAll();
+  };
+
+  const handleSendTestEmail = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!testEmailTo.trim()) return;
+    setSendingTestEmail(true);
+    try {
+      const res = await adminFetch<{ sent: boolean; toEmail: string }>(
+        '/api/admin/manage?resource=test-email',
+        {
+          method: 'POST',
+          body: JSON.stringify({ toEmail: testEmailTo.trim() }),
+        }
+      );
+      showToast({
+        type: 'success',
+        title: at.settings.emailCard.testSentTitle,
+        description: at.settings.emailCard.testSentDesc(res.toEmail),
+      });
+    } catch (err) {
+      showToast({
+        type: 'warning',
+        title: at.settings.emailCard.testErrorTitle,
+        description: err instanceof Error ? err.message : 'Resend delivery failed.',
+      });
+    } finally {
+      setSendingTestEmail(false);
+    }
   };
 
   const handleAddTaxReg = async () => {
@@ -272,6 +319,87 @@ export function SettingsTab({ hasMfaEnrolled }: { hasMfaEnrolled: boolean }) {
           {at.settings.saveAllSettings}
         </Button>
       </form>
+
+      {/* Resend Branded Emails & Banner Preview */}
+      <div className="space-y-4 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-surface)] p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="flex items-center gap-2 font-heading text-xs font-semibold tracking-[0.16em] text-[var(--color-metallic)]">
+              <Mail className="h-4 w-4 text-[var(--color-primary)]" />
+              <span>{at.settings.emailCard.title}</span>
+            </h3>
+            <p className="mt-1 text-xs text-[var(--color-text-secondary)]">
+              {at.settings.emailCard.subtitle}
+            </p>
+          </div>
+          <span
+            className={`rounded-[2px] border px-2.5 py-1 font-heading text-[10px] font-semibold tracking-[0.16em] ${
+              emailStatus?.configured
+                ? 'border-[var(--color-primary)]/40 bg-[var(--color-primary)]/10 text-[var(--color-primary)]'
+                : 'border-amber-500/40 bg-amber-500/10 text-amber-400'
+            }`}
+          >
+            {emailStatus?.configured
+              ? at.settings.emailCard.configuredBadge
+              : at.settings.emailCard.unconfiguredBadge}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="space-y-3 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] p-4">
+            <div>
+              <p className="font-heading text-[10px] tracking-[0.14em] text-[var(--color-metallic)]">
+                {at.settings.emailCard.fromLabel}
+              </p>
+              <p className="mt-1 text-sm text-[var(--color-text-primary)]">
+                {emailStatus?.fromEmail || at.settings.emailCard.fromMissing}
+              </p>
+            </div>
+
+            <form onSubmit={handleSendTestEmail} className="space-y-2.5 border-t border-[var(--color-border)] pt-3">
+              <label className="block font-heading text-[10px] tracking-[0.14em] text-[var(--color-metallic)]">
+                {at.settings.emailCard.testRecipientLabel}
+              </label>
+              <div className="flex flex-wrap gap-2">
+                <input
+                  type="email"
+                  required
+                  value={testEmailTo}
+                  onChange={(e) => setTestEmailTo(e.target.value)}
+                  placeholder={at.settings.emailCard.testRecipientPlaceholder}
+                  className="h-10 min-w-[200px] flex-1 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm"
+                />
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="sm"
+                  disabled={sendingTestEmail}
+                >
+                  <Send className="mr-1.5 h-3.5 w-3.5" />
+                  {sendingTestEmail
+                    ? at.settings.emailCard.sendingTestBtn
+                    : at.settings.emailCard.sendTestBtn}
+                </Button>
+              </div>
+            </form>
+
+            <p className="text-[11px] leading-relaxed text-[var(--color-text-secondary)]">
+              {at.settings.emailCard.vercelHint}
+            </p>
+          </div>
+
+          <div className="space-y-2 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] p-4">
+            <p className="font-heading text-[10px] tracking-[0.14em] text-[var(--color-metallic)]">
+              {at.settings.emailCard.bannerPreviewLabel}
+            </p>
+            <img
+              src="/images/banners/email-thank-you-banner.jpg"
+              alt={at.settings.emailCard.bannerPreviewAlt}
+              className="w-full rounded-[2px] border border-[var(--color-border)] object-cover"
+            />
+          </div>
+        </div>
+      </div>
 
       {/* Stripe Tax Nexus & Reporting */}
       {taxReport && (

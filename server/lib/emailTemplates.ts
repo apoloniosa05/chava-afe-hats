@@ -43,6 +43,23 @@ export interface OrderEmailContext {
   };
 }
 
+const OFFICIAL_SOCIAL_LINKS = [
+  {
+    label: 'Instagram @afe.hats',
+    href: 'https://www.instagram.com/afe.hats?dmpr=NXE4bWQ0bWFjOXh5&utm_source=qr',
+  },
+  {
+    label: 'Facebook',
+    href: 'https://www.facebook.com/share/1A88T3nR6t/?mibextid=wwXIfr',
+  },
+  {
+    label: 'TikTok @afe.hats',
+    href: 'https://www.tiktok.com/@afe.hats?_r=1&_t=ZP-9C6OR2QRkTP',
+  },
+] as const;
+
+type OrderLifecycleStep = 'confirmed' | 'processing' | 'shipped';
+
 function escapeHtml(value: string): string {
   return value
     .replace(/&/g, '&amp;')
@@ -62,7 +79,34 @@ function usd(cents: number): string {
 function resolveImg(url: string | null | undefined, appUrl: string): string {
   if (!url) return '';
   if (/^https?:\/\//i.test(url)) return url;
-  return `${appUrl}${url.startsWith('/') ? '' : '/'}${url}`;
+  const base = appUrl.replace(/\/+$/, '');
+  return `${base}${url.startsWith('/') ? '' : '/'}${url}`;
+}
+
+function renderProgressSteps(step: OrderLifecycleStep): string {
+  const activeRank = step === 'confirmed' ? 1 : step === 'processing' ? 2 : 3;
+  const stages = [
+    { rank: 1, title: '1. Confirmed', subtitle: 'Confirmado' },
+    { rank: 2, title: '2. Preparing', subtitle: 'Preparando' },
+    { rank: 3, title: '3. Shipped', subtitle: 'Enviado' },
+  ];
+
+  const cells = stages
+    .map((stage) => {
+      const done = stage.rank <= activeRank;
+      const borderColor = done ? '#1E5EFF' : '#292929';
+      const titleColor = done ? '#F1EEE8' : '#737373';
+      const subColor = done ? '#1E5EFF' : '#525252';
+      return `<td width="33.33%" style="padding:10px 6px;border-top:2px solid ${borderColor};text-align:center;">
+        <div style="font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:${titleColor};">${stage.title}</div>
+        <div style="font-size:10px;color:${subColor};margin-top:2px;">${stage.subtitle}</div>
+      </td>`;
+    })
+    .join('');
+
+  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-bottom:24px;background-color:#101010;border:1px solid #292929;border-radius:2px;">
+    <tr>${cells}</tr>
+  </table>`;
 }
 
 function renderLayout(params: {
@@ -74,47 +118,86 @@ function renderLayout(params: {
   heading: string;
   intro: string;
   bodyHtml: string;
+  showBanner?: boolean;
+  step?: OrderLifecycleStep | null;
 }): string {
-  const logoSrc = resolveImg(params.logoUrl || '/images/logos/logo-chava-premium.png', params.appUrl);
+  const baseUrl = params.appUrl.replace(/\/+$/, '');
+  const bannerSrc = resolveImg('/images/banners/email-thank-you-banner.jpg', baseUrl);
+  const logoSrc = resolveImg(params.logoUrl || '/images/logos/logo-afe-premium.png', baseUrl);
+  const showBanner = params.showBanner !== false;
+
+  const bannerBlock = showBanner
+    ? `<tr>
+        <td style="padding:0;background-color:#080808;border-bottom:1px solid #292929;">
+          <img src="${escapeHtml(bannerSrc)}" alt="Gracias por comprar en AFE HATS x CHAVA HATS" width="600" style="display:block;width:100%;max-width:600px;height:auto;border:0;" />
+        </td>
+      </tr>`
+    : '';
+
+  const socialHtml = OFFICIAL_SOCIAL_LINKS.map(
+    (s) =>
+      `<a href="${escapeHtml(s.href)}" style="display:inline-block;margin:0 8px 6px 0;padding:6px 12px;border:1px solid #292929;background-color:#151515;color:#F1EEE8;text-decoration:none;font-size:11px;font-weight:600;letter-spacing:1px;text-transform:uppercase;border-radius:2px;">${escapeHtml(s.label)}</a>`
+  ).join('');
 
   return `<!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
 <body style="margin:0;padding:0;background-color:#080808;color:#F1EEE8;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#080808;padding:32px 16px;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#080808;padding:28px 14px;">
     <tr>
       <td align="center">
-        <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="max-width:600px;width:100%;background-color:#151515;border:1px solid #292929;border-radius:2px;">
+        <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="max-width:600px;width:100%;background-color:#151515;border:1px solid #292929;border-top:4px solid #1E5EFF;border-radius:2px;">
           <tr>
-            <td style="padding:28px 32px;border-bottom:1px solid #292929;background-color:#101010;">
-              <table width="100%" cellspacing="0" cellpadding="0">
+            <td style="padding:18px 28px;border-bottom:1px solid #292929;background-color:#101010;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
                 <tr>
-                  <td>
-                    <img src="${escapeHtml(logoSrc)}" alt="${escapeHtml(params.storeName)}" height="36" style="display:block;height:36px;width:auto;" />
+                  <td style="vertical-align:middle;">
+                    <table role="presentation" cellspacing="0" cellpadding="0">
+                      <tr>
+                        <td style="padding-right:10px;vertical-align:middle;">
+                          <img src="${escapeHtml(logoSrc)}" alt="${escapeHtml(params.storeName)}" height="30" style="display:block;height:30px;width:auto;" />
+                        </td>
+                        <td style="vertical-align:middle;font-size:13px;font-weight:700;letter-spacing:1.8px;text-transform:uppercase;color:#F1EEE8;">
+                          AFE HATS <span style="color:#1E5EFF;">×</span> CHAVA HATS
+                        </td>
+                      </tr>
+                    </table>
                   </td>
-                  <td align="right" style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#1E5EFF;font-weight:700;">
+                  <td align="right" style="vertical-align:middle;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:#1E5EFF;font-weight:700;">
                     ${escapeHtml(params.eyebrow)}
                   </td>
                 </tr>
               </table>
             </td>
           </tr>
+          ${bannerBlock}
           <tr>
-            <td style="padding:32px;">
-              <h1 style="margin:0 0 12px;font-size:26px;line-height:1.15;letter-spacing:-0.02em;color:#F1EEE8;text-transform:uppercase;">
+            <td style="padding:30px 28px;">
+              ${params.step ? renderProgressSteps(params.step) : ''}
+              <h1 style="margin:0 0 10px;font-size:24px;line-height:1.18;letter-spacing:-0.01em;color:#F1EEE8;text-transform:uppercase;">
                 ${escapeHtml(params.heading)}
               </h1>
-              <p style="margin:0 0 24px;font-size:14px;line-height:1.6;color:#C0C0C0;">
+              <p style="margin:0 0 22px;font-size:14px;line-height:1.65;color:#C0C0C0;">
                 ${escapeHtml(params.intro)}
               </p>
               ${params.bodyHtml}
             </td>
           </tr>
           <tr>
-            <td style="padding:22px 32px;border-top:1px solid #292929;background-color:#101010;font-size:12px;color:#A5A5A5;line-height:1.6;">
-              <strong style="color:#F1EEE8;">${escapeHtml(params.storeName)}</strong><br/>
-              Two brands, two friends, one family.<br/>
-              ${params.storeEmail ? `Questions? Contact us at <a href="mailto:${escapeHtml(params.storeEmail)}" style="color:#1E5EFF;text-decoration:none;">${escapeHtml(params.storeEmail)}</a>` : ''}
+            <td style="padding:24px 28px;border-top:1px solid #292929;background-color:#101010;font-size:12px;color:#A5A5A5;line-height:1.65;">
+              <div style="font-size:13px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:#F1EEE8;margin-bottom:4px;">
+                ${escapeHtml(params.storeName)}
+              </div>
+              <div style="margin-bottom:14px;color:#A5A5A5;">
+                Two brands, two friends, one family · Dos marcas, dos amigos, una familia
+              </div>
+              <div style="margin-bottom:14px;">
+                ${socialHtml}
+              </div>
+              <div style="font-size:11px;color:#8E8E8E;">
+                ${params.storeEmail ? `Support / Soporte: <a href="mailto:${escapeHtml(params.storeEmail)}" style="color:#1E5EFF;text-decoration:none;">${escapeHtml(params.storeEmail)}</a> · ` : ''}
+                <a href="${escapeHtml(baseUrl)}" style="color:#C0C0C0;text-decoration:none;">www.afehats.com</a>
+              </div>
             </td>
           </tr>
         </table>
@@ -125,12 +208,21 @@ function renderLayout(params: {
 </html>`;
 }
 
-function renderOrderItemsAndTotals(ctx: OrderEmailContext): string {
-  const trackUrl = `${ctx.appUrl}/track-order?order=${encodeURIComponent(ctx.orderNumber)}&token=${encodeURIComponent(ctx.lookupToken)}`;
+function renderOrderItemsAndTotals(
+  ctx: OrderEmailContext,
+  options?: { ctaUrl?: string; ctaLabel?: string }
+): string {
+  const baseUrl = ctx.appUrl.replace(/\/+$/, '');
+  const ctaUrl = options?.ctaUrl || ctx.tracking?.trackingUrl || baseUrl;
+  const ctaLabel =
+    options?.ctaLabel ||
+    (ctx.tracking?.trackingUrl
+      ? 'TRACK YOUR PACKAGE / RASTREAR ENVÍO'
+      : 'VISIT AFE HATS / VER TIENDA');
 
   const rowsHtml = ctx.items
     .map((item) => {
-      const img = resolveImg(item.imageUrl, ctx.appUrl);
+      const img = resolveImg(item.imageUrl, baseUrl);
       return `<tr>
         <td style="padding:12px 0;border-bottom:1px solid #292929;vertical-align:top;width:64px;">
           ${img ? `<img src="${escapeHtml(img)}" alt="${escapeHtml(item.productName)}" width="56" height="70" style="display:block;width:56px;height:70px;object-fit:cover;border:1px solid #292929;border-radius:2px;background:#080808;" />` : ''}
@@ -150,19 +242,19 @@ function renderOrderItemsAndTotals(ctx: OrderEmailContext): string {
   const addr = ctx.shippingAddress;
 
   return `
-    <div style="margin-bottom:24px;padding:16px;background-color:#101010;border:1px solid #292929;border-radius:2px;">
-      <div style="font-size:11px;letter-spacing:1.6px;text-transform:uppercase;color:#A5A5A5;">Order Number</div>
+    <div style="margin-bottom:22px;padding:16px;background-color:#101010;border:1px solid #292929;border-radius:2px;">
+      <div style="font-size:11px;letter-spacing:1.6px;text-transform:uppercase;color:#A5A5A5;">Order Number / Número de Pedido</div>
       <div style="font-size:18px;font-weight:700;color:#F1EEE8;margin-top:4px;">${escapeHtml(ctx.orderNumber)}</div>
     </div>
 
-    <table width="100%" cellspacing="0" cellpadding="0" style="margin-bottom:20px;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-bottom:20px;">
       ${rowsHtml}
     </table>
 
-    <table width="100%" cellspacing="0" cellpadding="0" style="margin-bottom:24px;font-size:13px;color:#C0C0C0;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-bottom:22px;font-size:13px;color:#C0C0C0;">
       <tr><td style="padding:4px 0;">Subtotal</td><td align="right">${usd(ctx.subtotalCents)}</td></tr>
       ${ctx.discountCents > 0 ? `<tr><td style="padding:4px 0;color:#1E5EFF;">Discount</td><td align="right" style="color:#1E5EFF;">-${usd(ctx.discountCents)}</td></tr>` : ''}
-      <tr><td style="padding:4px 0;">Shipping</td><td align="right">${ctx.shippingCents === 0 ? 'FREE' : usd(ctx.shippingCents)}</td></tr>
+      <tr><td style="padding:4px 0;">Shipping / Envío</td><td align="right">${ctx.shippingCents === 0 ? 'FREE' : usd(ctx.shippingCents)}</td></tr>
       <tr><td style="padding:4px 0;">Sales Tax</td><td align="right">${usd(ctx.taxCents)}</td></tr>
       <tr>
         <td style="padding:12px 0 0;border-top:1px solid #292929;font-size:15px;font-weight:700;color:#F1EEE8;">Total Paid</td>
@@ -171,15 +263,15 @@ function renderOrderItemsAndTotals(ctx: OrderEmailContext): string {
     </table>
 
     <div style="margin-bottom:24px;padding:16px;background-color:#101010;border:1px solid #292929;border-radius:2px;font-size:13px;line-height:1.6;color:#C0C0C0;">
-      <div style="font-size:11px;letter-spacing:1.6px;text-transform:uppercase;color:#A5A5A5;margin-bottom:6px;">Shipping Address</div>
+      <div style="font-size:11px;letter-spacing:1.6px;text-transform:uppercase;color:#A5A5A5;margin-bottom:6px;">Shipping Address / Dirección de Envío</div>
       ${escapeHtml(addr.firstName)} ${escapeHtml(addr.lastName)}<br/>
       ${escapeHtml(addr.streetAddress)}${addr.apartment ? `, ${escapeHtml(addr.apartment)}` : ''}<br/>
       ${escapeHtml(addr.city)}, ${escapeHtml(addr.state)} ${escapeHtml(addr.zipCode)}<br/>
       United States
     </div>
 
-    <a href="${escapeHtml(trackUrl)}" style="display:inline-block;padding:13px 24px;background-color:#1E5EFF;color:#F1EEE8;text-decoration:none;font-size:12px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;border-radius:2px;">
-      Track Your Order
+    <a href="${escapeHtml(ctaUrl)}" style="display:inline-block;padding:13px 24px;background-color:#1E5EFF;color:#F1EEE8;text-decoration:none;font-size:12px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;border-radius:2px;">
+      ${escapeHtml(ctaLabel)}
     </a>
   `;
 }
@@ -196,10 +288,12 @@ export function buildCustomerOrderConfirmedEmail(ctx: OrderEmailContext): {
       appUrl: ctx.appUrl,
       logoUrl: ctx.logoUrl,
       eyebrow: 'Order Confirmed',
-      heading: `Thank you, ${ctx.customerFirstName}.`,
+      heading: `Gracias por tu compra, ${ctx.customerFirstName}.`,
       intro:
-        'Your order has been received and confirmed. Our team will prepare your package and send tracking details as soon as it ships.',
+        'Thank you for shopping at AFE HATS × CHAVA HATS. Your order is confirmed and our team will prepare your cap and send tracking details as soon as it ships. / Tu pedido ha sido confirmado; pronto recibirás tu guía de rastreo.',
       bodyHtml: renderOrderItemsAndTotals(ctx),
+      showBanner: true,
+      step: 'confirmed',
     }),
   };
 }
@@ -216,9 +310,11 @@ export function buildPaymentConfirmedEmail(ctx: OrderEmailContext): {
       appUrl: ctx.appUrl,
       logoUrl: ctx.logoUrl,
       eyebrow: 'Payment Verified',
-      heading: 'Payment Received.',
+      heading: 'Payment Received / Pago Verificado.',
       intro: `We verified your USD payment of ${usd(ctx.totalCents)} via Stripe for order ${ctx.orderNumber}.`,
       bodyHtml: renderOrderItemsAndTotals(ctx),
+      showBanner: true,
+      step: 'confirmed',
     }),
   };
 }
@@ -236,8 +332,10 @@ export function buildOrderProcessingEmail(ctx: OrderEmailContext): {
       logoUrl: ctx.logoUrl,
       eyebrow: 'Preparing Shipment',
       heading: 'Your Caps Are Being Prepared.',
-      intro: `Order ${ctx.orderNumber} is currently being inspected and packed. You will receive another update once tracking is registered.`,
+      intro: `Order ${ctx.orderNumber} is currently being inspected and packed. You will receive another email as soon as your Shippo tracking number is ready.`,
       bodyHtml: renderOrderItemsAndTotals(ctx),
+      showBanner: true,
+      step: 'processing',
     }),
   };
 }
@@ -249,7 +347,7 @@ export function buildTrackingAddedEmail(ctx: OrderEmailContext): {
   const tracking = ctx.tracking;
   const trackingBlock = tracking
     ? `<div style="margin-bottom:24px;padding:18px;background-color:#101010;border:1px solid #1E5EFF;border-radius:2px;">
-        <div style="font-size:11px;letter-spacing:1.6px;text-transform:uppercase;color:#1E5EFF;font-weight:700;margin-bottom:8px;">Shipment Tracking Details</div>
+        <div style="font-size:11px;letter-spacing:1.6px;text-transform:uppercase;color:#1E5EFF;font-weight:700;margin-bottom:8px;">Shipment Tracking Details / Guía de Rastreo</div>
         <div style="font-size:14px;color:#F1EEE8;margin-bottom:4px;"><strong>Carrier:</strong> ${escapeHtml(tracking.carrierName)}</div>
         <div style="font-size:14px;color:#F1EEE8;margin-bottom:4px;"><strong>Tracking Number:</strong> ${escapeHtml(tracking.trackingNumber)}</div>
         ${tracking.estimatedDeliveryDate ? `<div style="font-size:13px;color:#C0C0C0;margin-bottom:10px;"><strong>Estimated Delivery:</strong> ${escapeHtml(tracking.estimatedDeliveryDate)}</div>` : ''}
@@ -265,9 +363,11 @@ export function buildTrackingAddedEmail(ctx: OrderEmailContext): {
       appUrl: ctx.appUrl,
       logoUrl: ctx.logoUrl,
       eyebrow: 'Order Shipped',
-      heading: 'On the Way.',
-      intro: `Great news, ${ctx.customerFirstName}. Your order ${ctx.orderNumber} has shipped.`,
+      heading: 'On the Way / En Camino.',
+      intro: `Great news, ${ctx.customerFirstName}. Your order ${ctx.orderNumber} has shipped and is on its way to you.`,
       bodyHtml: `${trackingBlock}${renderOrderItemsAndTotals(ctx)}`,
+      showBanner: true,
+      step: 'shipped',
     }),
   };
 }
@@ -287,6 +387,7 @@ export function buildOrderCancelledEmail(ctx: OrderEmailContext): {
       heading: 'Order Cancelled.',
       intro: `Order ${ctx.orderNumber} has been cancelled. If a payment was captured, any eligible refund will appear on a separate confirmation.`,
       bodyHtml: renderOrderItemsAndTotals(ctx),
+      showBanner: false,
     }),
   };
 }
@@ -306,6 +407,7 @@ export function buildRefundProcessedEmail(
       heading: 'Refund Processed.',
       intro: `We processed a refund of ${usd(refundAmountCents)} back to your original payment method for order ${ctx.orderNumber}. Please allow 5–10 business days for your bank to post the funds.`,
       bodyHtml: renderOrderItemsAndTotals(ctx),
+      showBanner: false,
     }),
   };
 }
@@ -314,7 +416,7 @@ export function buildAdminNewOrderEmail(ctx: OrderEmailContext): {
   subject: string;
   html: string;
 } {
-  const adminUrl = `${ctx.appUrl}/admin`;
+  const adminUrl = `${ctx.appUrl.replace(/\/+$/, '')}/admin`;
   return {
     subject: `[New Order] ${ctx.orderNumber} — ${usd(ctx.totalCents)}`,
     html: renderLayout({
@@ -325,7 +427,11 @@ export function buildAdminNewOrderEmail(ctx: OrderEmailContext): {
       eyebrow: 'New Sale Alert',
       heading: `New Paid Order: ${ctx.orderNumber}`,
       intro: `Customer ${ctx.customerFirstName} ${ctx.customerLastName} (${ctx.customerEmail}) completed a purchase of ${usd(ctx.totalCents)}.`,
-      bodyHtml: `${renderOrderItemsAndTotals(ctx)}<div style="margin-top:16px;"><a href="${escapeHtml(adminUrl)}" style="color:#1E5EFF;font-size:13px;">Open Admin Panel →</a></div>`,
+      bodyHtml: renderOrderItemsAndTotals(ctx, {
+        ctaUrl: adminUrl,
+        ctaLabel: 'OPEN ADMIN PANEL / ABRIR PANEL ADMIN',
+      }),
+      showBanner: false,
     }),
   };
 }
@@ -355,9 +461,82 @@ export function buildAdminLowStockEmail(params: {
       appUrl: params.appUrl,
       eyebrow: 'Inventory Alert',
       heading: 'Low Stock Alert.',
-      intro: 'The following cap SKUs reached or fell below their configured low-stock threshold after a confirmed purchase:',
-      bodyHtml: `<table width="100%" cellspacing="0" cellpadding="0" style="margin-bottom:24px;font-size:13px;">${rows}</table>
-      <a href="${escapeHtml(params.appUrl)}/admin" style="display:inline-block;padding:12px 22px;background-color:#1E5EFF;color:#F1EEE8;text-decoration:none;font-size:12px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;border-radius:2px;">Review Inventory in Admin</a>`,
+      intro:
+        'The following cap SKUs reached or fell below their configured low-stock threshold after a confirmed purchase:',
+      bodyHtml: `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-bottom:24px;font-size:13px;">${rows}</table>
+      <a href="${escapeHtml(params.appUrl.replace(/\/+$/, ''))}/admin" style="display:inline-block;padding:12px 22px;background-color:#1E5EFF;color:#F1EEE8;text-decoration:none;font-size:12px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;border-radius:2px;">Review Inventory in Admin</a>`,
+      showBanner: false,
+    }),
+  };
+}
+
+export function buildTestPreviewEmail(params: {
+  storeName: string;
+  storeEmail: string;
+  appUrl: string;
+  recipientEmail: string;
+  sampleProduct?: {
+    name: string;
+    sku: string;
+    priceCents: number;
+    imageUrl?: string | null;
+  };
+}): { subject: string; html: string } {
+  const product = params.sampleProduct ?? {
+    name: 'AFE HATS — Signature Edition Cap',
+    sku: 'AFE-SIG-001',
+    priceCents: 6000,
+    imageUrl: '/images/products/gorra-1.jpg',
+  };
+
+  const sampleCtx: OrderEmailContext = {
+    storeName: params.storeName,
+    storeEmail: params.storeEmail,
+    appUrl: params.appUrl,
+    orderNumber: 'AFE-TEST-1001',
+    lookupToken: 'preview',
+    customerFirstName: 'Cliente',
+    customerLastName: 'AFE',
+    customerEmail: params.recipientEmail,
+    shippingAddress: {
+      firstName: 'AFE HATS',
+      lastName: 'Preview',
+      streetAddress: '3812 24th Ave',
+      city: 'Sacramento',
+      state: 'CA',
+      zipCode: '95820',
+      country: 'US',
+    },
+    subtotalCents: product.priceCents,
+    discountCents: 0,
+    shippingCents: 700,
+    taxCents: 0,
+    totalCents: product.priceCents + 700,
+    items: [
+      {
+        productName: product.name,
+        variantName: 'Default / One Size',
+        sku: product.sku,
+        quantity: 1,
+        unitPriceCents: product.priceCents,
+        lineTotalCents: product.priceCents,
+        imageUrl: product.imageUrl,
+      },
+    ],
+  };
+
+  return {
+    subject: `[Resend Test] ${params.storeName} — Gracias por tu compra`,
+    html: renderLayout({
+      storeName: params.storeName,
+      storeEmail: params.storeEmail,
+      appUrl: params.appUrl,
+      eyebrow: 'Resend Test Preview',
+      heading: 'Resend Connected / Correo Activo.',
+      intro: `This is a live preview of your branded order confirmation email sent from ${params.storeEmail || 'Resend'}. Every customer purchase on www.afehats.com automatically uses this exact layout and banner.`,
+      bodyHtml: renderOrderItemsAndTotals(sampleCtx),
+      showBanner: true,
+      step: 'confirmed',
     }),
   };
 }
