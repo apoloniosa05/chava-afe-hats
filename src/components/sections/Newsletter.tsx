@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { motion } from 'motion/react';
-import { ArrowRight, Info } from 'lucide-react';
-import { subscribeNewsletter } from '@/services/newsletter';
+import { ArrowRight, CheckCircle2, Info, Sparkles } from 'lucide-react';
+import { subscribeNewsletter, type NewsletterResult } from '@/services/newsletter';
 import { useLanguage } from '@/context/LanguageContext';
 import { Container } from '@/components/ui/Container';
 import { Button } from '@/components/ui/Button';
@@ -13,13 +13,13 @@ export function Newsletter() {
   const { language, t } = useLanguage();
   const [email, setEmail] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [result, setResult] = useState<NewsletterResult | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError(null);
-    setNotice(null);
+    setResult(null);
 
     const trimmed = email.trim();
     if (!trimmed) {
@@ -34,8 +34,8 @@ export function Newsletter() {
 
     setIsSubmitting(true);
     try {
-      const result = await subscribeNewsletter(trimmed, language);
-      setNotice(result.message);
+      const subscription = await subscribeNewsletter(trimmed, language);
+      setResult(subscription);
       setEmail('');
     } catch (err) {
       setError(err instanceof Error ? err.message : t.newsletter.genericError);
@@ -114,7 +114,7 @@ export function Newsletter() {
                     disabled={isSubmitting}
                     className="min-h-[46px] shrink-0"
                   >
-                    <span>{t.newsletter.submit}</span>
+                    <span>{isSubmitting ? t.newsletter.submitting : t.newsletter.submit}</span>
                     <ArrowRight
                       className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1"
                       strokeWidth={2}
@@ -132,19 +132,46 @@ export function Newsletter() {
                   </p>
                 )}
 
-                {notice ? (
-                  <div
-                    role="status"
-                    className="flex items-start gap-2 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] p-3"
-                  >
-                    <Info
-                      className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-primary)]"
-                      strokeWidth={1.75}
-                    />
-                    <p className="font-body text-xs leading-relaxed text-[var(--color-metallic)]">
-                      {notice}
-                    </p>
-                  </div>
+                {result ? (
+                  result.mode === 'live' ? (
+                    <div
+                      role="status"
+                      className="rounded-[2px] border border-[var(--color-primary)]/60 bg-[var(--color-background)] p-4"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 font-heading text-[11px] font-semibold tracking-[0.18em] text-[var(--color-primary)]">
+                          <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={2} />
+                          <span>
+                            {result.alreadySubscribed
+                              ? t.newsletter.vipAlreadyTitle
+                              : t.newsletter.vipConfirmedTitle}
+                          </span>
+                        </span>
+                        {typeof result.memberNumber === 'number' && result.memberNumber > 0 && (
+                          <span className="inline-flex items-center gap-1 rounded-[2px] border border-[var(--color-primary)]/40 bg-[var(--color-primary)]/10 px-2 py-0.5 font-heading text-[10px] font-semibold tracking-[0.16em] text-[var(--color-text-primary)]">
+                            <Sparkles className="h-3 w-3 text-[var(--color-primary)]" />
+                            <span>{t.newsletter.memberLabel(result.memberNumber)}</span>
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-2 font-body text-xs leading-relaxed text-[var(--color-metallic)]">
+                        {result.message}
+                      </p>
+                    </div>
+                  ) : (
+                    <div
+                      role="status"
+                      className="flex items-start gap-2 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] p-3"
+                    >
+                      <Info
+                        className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-primary)]"
+                        strokeWidth={1.75}
+                      />
+                      <p className="font-body text-xs leading-relaxed text-[var(--color-metallic)]">
+                        {result.message}
+                      </p>
+                    </div>
+                  )
                 ) : (
                   <p
                     id="newsletter-demo-hint"

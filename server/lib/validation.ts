@@ -67,6 +67,7 @@ export const contactInputSchema = z.object({
 export const newsletterInputSchema = z.object({
   email: z.string().trim().email('Valid email is required').max(160),
   source: z.string().trim().max(60).optional().default('storefront'),
+  language: z.enum(['en', 'es']).optional().default('en'),
 });
 
 export const adminProductCreateSchema = z.object({
@@ -267,4 +268,15 @@ export const adminBuyLabelSchema = z.object({
 
 export const adminRefundLabelSchema = z.object({
   shipmentId: z.string().uuid(),
+});
+
+export const adminDropBroadcastSchema = z.object({
+  subject: z.string().trim().min(3, 'Subject is required').max(160),
+  headline: z.string().trim().min(3, 'Headline is required').max(160),
+  message: z.string().trim().min(10, 'Message must be at least 10 characters').max(4000),
+  ctaLabel: z.string().trim().max(60).optional().default('SHOP THE DROP'),
+  ctaUrl: z.string().trim().max(300).optional().default(''),
+  promoCode: z.string().trim().max(40).optional().nullable(),
+  productIds: z.array(z.string().uuid()).max(6).optional().default([]),
+  testOnlyEmail: z.string().trim().email('Valid preview email is required').max(160).optional().nullable(),
 });

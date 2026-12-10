@@ -1,16 +1,47 @@
 import { requireAdmin } from '../../server/lib/adminAuth.js';
 import { writeAuditLog } from '../../server/lib/audit.js';
 import { sendTrackedEmail } from '../../server/lib/email.js';
-import { buildTestPreviewEmail } from '../../server/lib/emailTemplates.js';
+import {
+  buildDropBroadcastEmail,
+  buildTestPreviewEmail,
+  type FeaturedEmailProduct,
+} from '../../server/lib/emailTemplates.js';
 import { getServerEnv, getShippoMode } from '../../server/lib/env.js';
 import { errorResponse, jsonResponse, parseJsonBody } from '../../server/lib/http.js';
 import { normalizeShippoConfig } from '../../server/lib/shippo.js';
 import { getSupabaseAdmin } from '../../server/lib/supabase.js';
 import {
   adminDiscountSchema,
+  adminDropBroadcastSchema,
   adminShippingRuleSchema,
   adminShippoConfigSchema,
 } from '../../server/lib/validation.js';
+
+function mapDbProductToEmailItem(row: Record<string, unknown>): FeaturedEmailProduct & { id: string } {
+  const imgs =
+    (row.product_images as Array<{ src?: string; view?: string; sort_order?: number }> | undefined) ?? [];
+  const sortedImgs = [...imgs].sort((a, b) => {
+    if (a.view === 'front' && b.view !== 'front') return -1;
+    if (a.view !== 'front' && b.view === 'front') return 1;
+    return Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0);
+  });
+  const priceCents =
+    typeof row.price_cents === 'number'
+      ? row.price_cents
+      : Math.round(Number(row.price ?? 0) * 100);
+  const salePriceCents =
+    typeof row.sale_price_cents === 'number' ? row.sale_price_cents : null;
+
+  return {
+    id: String(row.id ?? ''),
+    name: String(row.name ?? ''),
+    sku: String(row.sku ?? ''),
+    priceCents,
+    salePriceCents,
+    imageUrl: sortedImgs[0]?.src ?? null,
+    slug: typeof row.slug === 'string' ? row.slug : undefined,
+  };
+}
 
 async function getDashboardPayload() {
   const supabase = getSupabaseAdmin();
@@ -219,7 +250,28 @@ export async function GET(request: Request): Promise<Response> {
             `email.ilike.%${q}%,first_name.ilike.%${q}%,last_name.ilike.%${q}%`
           );
         }
-        const { data: customers, error } = await query;
+        const [{ data: customers, error }, { data: subscribers }, { data: productRows }, { data: discountRows }] =
+          await Promise.all([
+            query,
+            supabase
+              .from('newsletter_subscribers')
+              .select('id, email, source, created_at')
+              .order('created_at', { ascending: false })
+              .limit(500),
+            supabase
+              .from('products')
+              .select('id, name, sku, price, price_cents, sale_price_cents, slug, product_images(src, view, sort_order)')
+              .eq('status', 'active')
+              .order('featured', { ascending: false })
+              .order('created_at', { ascending: false })
+              .limit(50),
+            supabase
+              .from('discount_codes')
+              .select('id, code, description, type, value')
+              .eq('active', true)
+              .order('created_at', { ascending: false })
+              .limit(30),
+          ]);
         if (error) return errorResponse('Failed to load customers', 500);
 
         const customerId = url.searchParams.get('customerId');
@@ -232,7 +284,15 @@ export async function GET(request: Request): Promise<Response> {
             .order('created_at', { ascending: false });
           orders = ordRows ?? [];
         }
-        return jsonResponse({ customers: customers ?? [], orders });
+        return jsonResponse({
+          customers: customers ?? [],
+          orders,
+          subscribers: subscribers ?? [],
+          activeProducts: (productRows ?? []).map((p) =>
+            mapDbProductToEmailItem(p as Record<string, unknown>)
+          ),
+          activeDiscounts: discountRows ?? [],
+        });
       }
 
       case 'discounts': {
@@ -446,38 +506,28 @@ export async function POST(request: Request): Promise<Response> {
         supabase.from('store_settings').select('store_name, contact_email').eq('id', 'default').single(),
         supabase
           .from('products')
-          .select('name, sku, price_cents, product_images(image_url, is_primary, sort_order)')
+          .select('id, name, sku, price, price_cents, sale_price_cents, product_images(src, view, sort_order)')
           .eq('status', 'active')
-          .order('sort_order', { ascending: true })
+          .order('featured', { ascending: false })
+          .order('created_at', { ascending: false })
           .limit(1),
       ]);
 
-      const firstProduct = productRows?.[0] as
-        | {
-            name?: string;
-            sku?: string;
-            price_cents?: number;
-            product_images?: Array<{ image_url?: string; is_primary?: boolean; sort_order?: number }>;
-          }
-        | undefined;
-
-      const sortedImages = [...(firstProduct?.product_images ?? [])].sort((a, b) => {
-        if (a.is_primary && !b.is_primary) return -1;
-        if (!a.is_primary && b.is_primary) return 1;
-        return Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0);
-      });
+      const mappedFirst = productRows?.[0]
+        ? mapDbProductToEmailItem(productRows[0] as Record<string, unknown>)
+        : undefined;
 
       const tpl = buildTestPreviewEmail({
         storeName: String(settingsRow?.store_name || env.storeName || 'CHAVA HATS × AFE HATS'),
         storeEmail: String(env.storeEmail || settingsRow?.contact_email || ''),
         appUrl: env.appUrl,
         recipientEmail: toEmail,
-        sampleProduct: firstProduct?.name
+        sampleProduct: mappedFirst
           ? {
-              name: String(firstProduct.name),
-              sku: String(firstProduct.sku || 'AFE-001'),
-              priceCents: Number(firstProduct.price_cents ?? 6000),
-              imageUrl: sortedImages[0]?.image_url ?? null,
+              name: mappedFirst.name,
+              sku: mappedFirst.sku || 'AFE-001',
+              priceCents: mappedFirst.priceCents || 6000,
+              imageUrl: mappedFirst.imageUrl ?? null,
             }
           : undefined,
       });
@@ -509,6 +559,146 @@ export async function POST(request: Request): Promise<Response> {
         toEmail,
         fromEmail: env.storeEmail,
         providerMessageId: result.providerMessageId ?? null,
+      });
+    }
+
+    if (resource === 'drop-broadcast') {
+      const parsed = adminDropBroadcastSchema.safeParse(parsedBody.data);
+      if (!parsed.success) {
+        return errorResponse(parsed.error.issues[0]?.message ?? 'Invalid drop broadcast payload', 400);
+      }
+
+      const env = getServerEnv();
+      if (!env.resendApiKey || !env.storeEmail) {
+        return errorResponse(
+          'Configure RESEND_API_KEY and STORE_EMAIL in Vercel before sending drop alerts.',
+          400
+        );
+      }
+
+      const input = parsed.data;
+      const [{ data: settingsRow }, { data: selectedProducts }, { data: promoRow }] =
+        await Promise.all([
+          supabase.from('store_settings').select('store_name, contact_email').eq('id', 'default').single(),
+          input.productIds.length > 0
+            ? supabase
+                .from('products')
+                .select('id, name, sku, price, price_cents, sale_price_cents, slug, product_images(src, view, sort_order)')
+                .in('id', input.productIds)
+            : Promise.resolve({ data: [] as Record<string, unknown>[] }),
+          input.promoCode
+            ? supabase
+                .from('discount_codes')
+                .select('code, description')
+                .eq('code', input.promoCode.toUpperCase())
+                .maybeSingle()
+            : Promise.resolve({ data: null }),
+        ]);
+
+      const featuredProducts: FeaturedEmailProduct[] = (selectedProducts ?? []).map((p) =>
+        mapDbProductToEmailItem(p as Record<string, unknown>)
+      );
+
+      const tpl = buildDropBroadcastEmail({
+        storeName: String(settingsRow?.store_name || env.storeName || 'CHAVA HATS × AFE HATS'),
+        storeEmail: String(env.storeEmail || settingsRow?.contact_email || ''),
+        appUrl: env.appUrl,
+        subject: input.subject,
+        headline: input.headline,
+        message: input.message,
+        ctaLabel: input.ctaLabel,
+        ctaUrl: input.ctaUrl,
+        promoCode: input.promoCode
+          ? {
+              code: promoRow?.code ?? input.promoCode.toUpperCase(),
+              description: promoRow?.description ?? null,
+            }
+          : null,
+        featuredProducts,
+      });
+
+      if (input.testOnlyEmail) {
+        const previewEmail = input.testOnlyEmail.toLowerCase();
+        const res = await sendTrackedEmail({
+          idempotencyKey: `drop_preview_${Date.now()}_${previewEmail}`,
+          recipientEmail: previewEmail,
+          templateType: 'drop_broadcast',
+          subject: `[Preview] ${tpl.subject}`,
+          html: tpl.html,
+        });
+        if (!res.sent) {
+          return errorResponse(res.error || 'Failed to send drop preview via Resend.', 400);
+        }
+        return jsonResponse({
+          testOnly: true,
+          sentCount: 1,
+          failedCount: 0,
+          totalRecipients: 1,
+        });
+      }
+
+      const { data: subscriberRows, error: subErr } = await supabase
+        .from('newsletter_subscribers')
+        .select('email')
+        .order('created_at', { ascending: false });
+
+      if (subErr) {
+        return errorResponse('Failed to load Drop Club subscribers.', 500);
+      }
+
+      const recipients = (subscriberRows ?? [])
+        .map((r) => String(r.email ?? '').trim().toLowerCase())
+        .filter(Boolean);
+
+      if (recipients.length === 0) {
+        return errorResponse('No VIP Drop Club subscribers found yet.', 400);
+      }
+
+      const campaignId = Date.now().toString(36);
+      let sentCount = 0;
+      let failedCount = 0;
+      const batchSize = 5;
+
+      for (let i = 0; i < recipients.length; i += batchSize) {
+        const batch = recipients.slice(i, i + batchSize);
+        const results = await Promise.all(
+          batch.map((email) =>
+            sendTrackedEmail({
+              idempotencyKey: `drop_${campaignId}_${email}`,
+              recipientEmail: email,
+              templateType: 'drop_broadcast',
+              subject: tpl.subject,
+              html: tpl.html,
+            })
+          )
+        );
+        for (const r of results) {
+          if (r.sent) sentCount += 1;
+          else failedCount += 1;
+        }
+      }
+
+      await writeAuditLog({
+        request,
+        actorUserId: auth.admin.authUserId,
+        actorEmail: auth.admin.email,
+        action: 'drop_broadcast_sent',
+        resourceType: 'newsletter_subscribers',
+        resourceId: campaignId,
+        changes: {
+          subject: input.subject,
+          promoCode: input.promoCode ?? null,
+          productCount: featuredProducts.length,
+          sentCount,
+          failedCount,
+        },
+      });
+
+      return jsonResponse({
+        testOnly: false,
+        sentCount,
+        failedCount,
+        totalRecipients: recipients.length,
       });
     }
 
@@ -652,7 +842,9 @@ export async function DELETE(request: Request): Promise<Response> {
         ? 'discount_codes'
         : resource === 'shipping'
           ? 'shipping_rules'
-          : null;
+          : resource === 'subscriber'
+            ? 'newsletter_subscribers'
+            : null;
 
     if (!table) return errorResponse('Unsupported DELETE resource', 400);
 

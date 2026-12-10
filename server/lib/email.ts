@@ -12,7 +12,9 @@ export type EmailTemplateType =
   | 'refund_processed'
   | 'admin_new_order'
   | 'admin_low_stock'
-  | 'contact_inquiry';
+  | 'contact_inquiry'
+  | 'newsletter_welcome'
+  | 'drop_broadcast';
 
 export interface SendTrackedEmailParams {
   idempotencyKey: string;

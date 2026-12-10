@@ -3,6 +3,9 @@ import type { Language } from '@/i18n/translations';
 export interface NewsletterResult {
   mode: 'demo' | 'live';
   message: string;
+  welcomeEmailSent?: boolean;
+  alreadySubscribed?: boolean;
+  memberNumber?: number | null;
 }
 
 export async function subscribeNewsletter(
@@ -22,16 +25,21 @@ export async function subscribeNewsletter(
     const res = await fetch('/api/orders?action=newsletter', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: normalized, source: 'home_newsletter' }),
+      body: JSON.stringify({ email: normalized, source: 'home_newsletter', language }),
     });
 
     if (res.ok) {
+      const data = (await res.json().catch(() => ({}))) as Partial<NewsletterResult>;
       return {
         mode: 'live',
+        welcomeEmailSent: Boolean(data.welcomeEmailSent),
+        alreadySubscribed: Boolean(data.alreadySubscribed),
+        memberNumber: typeof data.memberNumber === 'number' ? data.memberNumber : null,
         message:
-          language === 'es'
+          data.message ||
+          (language === 'es'
             ? 'Suscripción confirmada para los próximos lanzamientos de CHAVA HATS × AFE HATS.'
-            : 'You are subscribed to CHAVA HATS × AFE HATS drop alerts.',
+            : 'You are subscribed to CHAVA HATS × AFE HATS drop alerts.'),
       };
     }
 

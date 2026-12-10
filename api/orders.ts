@@ -1,4 +1,8 @@
 import { sendTrackedEmail } from '../server/lib/email.js';
+import {
+  buildNewsletterWelcomeEmail,
+  type FeaturedEmailProduct,
+} from '../server/lib/emailTemplates.js';
 import { getServerEnv, isSupabaseAdminConfigured } from '../server/lib/env.js';
 import { errorResponse, getClientIp, jsonResponse, parseJsonBody } from '../server/lib/http.js';
 import { sanitizeOrderForGuest } from '../server/lib/orders.js';
@@ -156,9 +160,20 @@ export async function POST(request: Request): Promise<Response> {
       }
 
       const supabase = getSupabaseAdmin();
+      const normalizedEmail = parsed.data.email.toLowerCase();
+      const language = parsed.data.language;
+
+      const { data: existingSub } = await supabase
+        .from('newsletter_subscribers')
+        .select('id')
+        .eq('email', normalizedEmail)
+        .maybeSingle();
+
+      const alreadySubscribed = Boolean(existingSub?.id);
+
       const { error } = await supabase.from('newsletter_subscribers').upsert(
         {
-          email: parsed.data.email.toLowerCase(),
+          email: normalizedEmail,
           source: parsed.data.source,
         },
         { onConflict: 'email' }
@@ -168,9 +183,95 @@ export async function POST(request: Request): Promise<Response> {
         return errorResponse('Unable to subscribe right now', 500);
       }
 
+      const [{ count: totalSubscribers }, { data: settingsRow }, { data: featuredRows }] =
+        await Promise.all([
+          supabase.from('newsletter_subscribers').select('id', { count: 'exact', head: true }),
+          supabase
+            .from('store_settings')
+            .select('store_name, contact_email')
+            .eq('id', 'default')
+            .maybeSingle(),
+          supabase
+            .from('products')
+            .select('name, sku, price, price_cents, sale_price_cents, slug, product_images(src, view, sort_order)')
+            .eq('status', 'active')
+            .eq('published', true)
+            .order('featured', { ascending: false })
+            .order('created_at', { ascending: false })
+            .limit(3),
+        ]);
+
+      let welcomeEmailSent = false;
+      const env = getServerEnv();
+      if (!alreadySubscribed && env.resendApiKey && env.storeEmail) {
+        const featuredProducts: FeaturedEmailProduct[] = (featuredRows ?? []).map((row) => {
+          const r = row as Record<string, unknown>;
+          const imgs = (r.product_images as Array<{ src?: string; view?: string; sort_order?: number }>) ?? [];
+          const sortedImgs = [...imgs].sort((a, b) => {
+            if (a.view === 'front' && b.view !== 'front') return -1;
+            if (a.view !== 'front' && b.view === 'front') return 1;
+            return Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0);
+          });
+          const priceCents =
+            typeof r.price_cents === 'number'
+              ? r.price_cents
+              : Math.round(Number(r.price ?? 0) * 100);
+          const salePriceCents =
+            typeof r.sale_price_cents === 'number' ? r.sale_price_cents : null;
+
+          return {
+            name: String(r.name ?? ''),
+            sku: String(r.sku ?? ''),
+            priceCents,
+            salePriceCents,
+            imageUrl: sortedImgs[0]?.src ?? null,
+            slug: typeof r.slug === 'string' ? r.slug : undefined,
+          };
+        });
+
+        try {
+          const tpl = buildNewsletterWelcomeEmail({
+            storeName: String(settingsRow?.store_name || env.storeName || 'CHAVA HATS × AFE HATS'),
+            storeEmail: String(env.storeEmail || settingsRow?.contact_email || ''),
+            appUrl: env.appUrl,
+            recipientEmail: normalizedEmail,
+            language,
+            memberNumber: totalSubscribers ?? null,
+            featuredProducts,
+          });
+
+          const emailRes = await sendTrackedEmail({
+            idempotencyKey: `newsletter_welcome_${normalizedEmail}`,
+            recipientEmail: normalizedEmail,
+            templateType: 'newsletter_welcome',
+            subject: tpl.subject,
+            html: tpl.html,
+          });
+          welcomeEmailSent = emailRes.sent;
+        } catch (emailErr) {
+          console.error('[api/orders] Newsletter welcome email error:', emailErr);
+        }
+      }
+
+      const memberNumber = totalSubscribers ?? null;
+      const message = alreadySubscribed
+        ? language === 'es'
+          ? 'Ya estás registrado en el VIP Drop Club de CHAVA HATS × AFE HATS.'
+          : 'You are already confirmed in the CHAVA HATS × AFE HATS VIP Drop Club.'
+        : welcomeEmailSent
+          ? language === 'es'
+            ? '¡Bienvenido al VIP Drop Club! Revisa tu bandeja de entrada — te enviamos tu pase VIP.'
+            : 'Welcome to the VIP Drop Club! Check your inbox — we just sent your VIP pass.'
+          : language === 'es'
+            ? 'Suscripción confirmada para los próximos lanzamientos de CHAVA HATS × AFE HATS.'
+            : 'You are subscribed to CHAVA HATS × AFE HATS drop alerts.';
+
       return jsonResponse({
         mode: 'live',
-        message: 'You are subscribed to CHAVA HATS × AFE HATS drop alerts.',
+        alreadySubscribed,
+        welcomeEmailSent,
+        memberNumber,
+        message,
       });
     }
 

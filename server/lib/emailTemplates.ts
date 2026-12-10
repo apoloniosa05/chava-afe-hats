@@ -8,6 +8,15 @@ export interface EmailOrderItem {
   imageUrl?: string | null;
 }
 
+export interface FeaturedEmailProduct {
+  name: string;
+  sku: string;
+  priceCents: number;
+  salePriceCents?: number | null;
+  imageUrl?: string | null;
+  slug?: string;
+}
+
 export interface OrderEmailContext {
   storeName: string;
   storeEmail: string;
@@ -114,6 +123,7 @@ function renderLayout(params: {
   storeEmail: string;
   appUrl: string;
   logoUrl?: string;
+  bannerPath?: string;
   eyebrow: string;
   heading: string;
   intro: string;
@@ -122,7 +132,10 @@ function renderLayout(params: {
   step?: OrderLifecycleStep | null;
 }): string {
   const baseUrl = params.appUrl.replace(/\/+$/, '');
-  const bannerSrc = resolveImg('/images/banners/email-thank-you-banner.jpg', baseUrl);
+  const bannerSrc = resolveImg(
+    params.bannerPath || '/images/banners/email-thank-you-banner.jpg',
+    baseUrl
+  );
   const logoSrc = resolveImg(params.logoUrl || '/images/logos/logo-afe-premium.png', baseUrl);
   const showBanner = params.showBanner !== false;
 
@@ -486,7 +499,7 @@ export function buildTestPreviewEmail(params: {
     name: 'AFE HATS — Signature Edition Cap',
     sku: 'AFE-SIG-001',
     priceCents: 6000,
-    imageUrl: '/images/products/gorra-1.jpg',
+    imageUrl: '/images/products/afe-001/front.webp',
   };
 
   const sampleCtx: OrderEmailContext = {
@@ -537,6 +550,226 @@ export function buildTestPreviewEmail(params: {
       bodyHtml: renderOrderItemsAndTotals(sampleCtx),
       showBanner: true,
       step: 'confirmed',
+    }),
+  };
+}
+
+function renderFeaturedProductsBlock(
+  products: FeaturedEmailProduct[] | undefined,
+  appUrl: string,
+  sectionTitle: string
+): string {
+  if (!products || products.length === 0) return '';
+  const baseUrl = appUrl.replace(/\/+$/, '');
+
+  const rows = products
+    .slice(0, 6)
+    .map((prod) => {
+      const img = resolveImg(prod.imageUrl, baseUrl);
+      const effectiveCents =
+        typeof prod.salePriceCents === 'number' && prod.salePriceCents < prod.priceCents
+          ? prod.salePriceCents
+          : prod.priceCents;
+      const compareHtml =
+        typeof prod.salePriceCents === 'number' && prod.salePriceCents < prod.priceCents
+          ? `<span style="font-size:11px;color:#737373;text-decoration:line-through;margin-right:6px;">${usd(prod.priceCents)}</span>`
+          : '';
+
+      return `<tr>
+        <td style="padding:12px 0;border-bottom:1px solid #292929;vertical-align:middle;width:68px;">
+          ${img ? `<img src="${escapeHtml(img)}" alt="${escapeHtml(prod.name)}" width="58" height="58" style="display:block;width:58px;height:58px;object-fit:cover;border:1px solid #292929;border-radius:2px;background:#080808;" />` : ''}
+        </td>
+        <td style="padding:12px 12px;border-bottom:1px solid #292929;vertical-align:middle;">
+          <div style="font-size:14px;font-weight:700;color:#F1EEE8;">${escapeHtml(prod.name)}</div>
+          <div style="font-size:11px;color:#A5A5A5;margin-top:2px;">SKU: ${escapeHtml(prod.sku)}</div>
+        </td>
+        <td align="right" style="padding:12px 0;border-bottom:1px solid #292929;vertical-align:middle;font-size:14px;font-weight:700;color:#F1EEE8;">
+          ${compareHtml}${usd(effectiveCents)}
+        </td>
+      </tr>`;
+    })
+    .join('');
+
+  return `
+    <div style="margin-bottom:24px;">
+      <div style="font-size:11px;letter-spacing:1.8px;text-transform:uppercase;color:#1E5EFF;font-weight:700;margin-bottom:8px;">
+        ${escapeHtml(sectionTitle)}
+      </div>
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+        ${rows}
+      </table>
+    </div>
+  `;
+}
+
+function sanitizeSafeUrl(rawUrl: string | undefined, fallbackUrl: string): string {
+  const trimmed = (rawUrl ?? '').trim();
+  if (!trimmed) return fallbackUrl;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (trimmed.startsWith('/')) {
+    return `${fallbackUrl.replace(/\/+$/, '')}${trimmed}`;
+  }
+  return fallbackUrl;
+}
+
+export function buildNewsletterWelcomeEmail(params: {
+  storeName: string;
+  storeEmail: string;
+  appUrl: string;
+  recipientEmail: string;
+  language: 'en' | 'es';
+  memberNumber?: number | null;
+  featuredProducts?: FeaturedEmailProduct[];
+}): { subject: string; html: string } {
+  const isEs = params.language === 'es';
+  const baseUrl = params.appUrl.replace(/\/+$/, '');
+  const formattedMember =
+    typeof params.memberNumber === 'number' && params.memberNumber > 0
+      ? `#${String(params.memberNumber).padStart(4, '0')}`
+      : 'VIP';
+
+  const passHtml = `
+    <div style="margin-bottom:22px;padding:18px;background-color:#101010;border:1px solid #1E5EFF;border-radius:2px;">
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+        <tr>
+          <td>
+            <div style="font-size:10px;letter-spacing:2px;text-transform:uppercase;color:#1E5EFF;font-weight:700;">
+              ${isEs ? 'PASE OFICIAL VIP DROP CLUB' : 'OFFICIAL VIP DROP CLUB PASS'}
+            </div>
+            <div style="font-size:20px;font-weight:700;color:#F1EEE8;margin-top:4px;letter-spacing:0.8px;">
+              ${isEs ? `MIEMBRO ${escapeHtml(formattedMember)}` : `MEMBER ${escapeHtml(formattedMember)}`}
+            </div>
+            <div style="font-size:12px;color:#A5A5A5;margin-top:4px;">
+              ${escapeHtml(params.recipientEmail)}
+            </div>
+          </td>
+          <td align="right" style="vertical-align:top;">
+            <span style="display:inline-block;padding:5px 10px;border:1px solid #1E5EFF;background-color:#0f3d99;color:#F1EEE8;font-size:10px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;border-radius:2px;">
+              ${isEs ? 'ACTIVO' : 'CONFIRMED'}
+            </span>
+          </td>
+        </tr>
+      </table>
+    </div>
+  `;
+
+  const benefitsHtml = `
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-bottom:24px;background-color:#101010;border:1px solid #292929;border-radius:2px;">
+      <tr>
+        <td width="33.33%" style="padding:14px 10px;border-right:1px solid #292929;text-align:center;vertical-align:top;">
+          <div style="font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#1E5EFF;">01</div>
+          <div style="font-size:12px;font-weight:700;color:#F1EEE8;margin-top:4px;">${isEs ? 'Acceso Anticipado' : 'Early Access'}</div>
+          <div style="font-size:11px;color:#A5A5A5;margin-top:2px;">${isEs ? 'Antes que el público' : 'Before public drops'}</div>
+        </td>
+        <td width="33.33%" style="padding:14px 10px;border-right:1px solid #292929;text-align:center;vertical-align:top;">
+          <div style="font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#1E5EFF;">02</div>
+          <div style="font-size:12px;font-weight:700;color:#F1EEE8;margin-top:4px;">${isEs ? 'Ediciones Limitadas' : 'Limited Drops'}</div>
+          <div style="font-size:11px;color:#A5A5A5;margin-top:2px;">${isEs ? 'Stock exclusivo USA' : 'Exclusive US stock'}</div>
+        </td>
+        <td width="33.33%" style="padding:14px 10px;text-align:center;vertical-align:top;">
+          <div style="font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#1E5EFF;">03</div>
+          <div style="font-size:12px;font-weight:700;color:#F1EEE8;margin-top:4px;">${isEs ? 'Beneficios Privados' : 'Private Perks'}</div>
+          <div style="font-size:11px;color:#A5A5A5;margin-top:2px;">${isEs ? 'Códigos y lanzamientos' : 'VIP codes & alerts'}</div>
+        </td>
+      </tr>
+    </table>
+  `;
+
+  const showcaseHtml = renderFeaturedProductsBlock(
+    params.featuredProducts,
+    baseUrl,
+    isEs ? 'PIEZAS DESTACADAS EN TIENDA' : 'FEATURED IN THE VAULT'
+  );
+
+  const ctaHtml = `
+    <a href="${escapeHtml(baseUrl)}/#catalog" style="display:inline-block;padding:13px 24px;background-color:#1E5EFF;color:#F1EEE8;text-decoration:none;font-size:12px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;border-radius:2px;">
+      ${isEs ? 'VER CATÁLOGO OFICIAL →' : 'EXPLORE COLLECTION →'}
+    </a>
+  `;
+
+  return {
+    subject: isEs
+      ? `Bienvenido al VIP Drop Club (${formattedMember}) | ${params.storeName}`
+      : `Welcome to the VIP Drop Club (${formattedMember}) | ${params.storeName}`,
+    html: renderLayout({
+      storeName: params.storeName,
+      storeEmail: params.storeEmail,
+      appUrl: baseUrl,
+      bannerPath: '/images/banners/email-vip-drop-banner.jpg',
+      eyebrow: isEs ? 'BIENVENIDA VIP' : 'VIP DROP CLUB',
+      heading: isEs ? 'YA ERES PARTE DEL DROP CLUB.' : "YOU'RE IN THE DROP CLUB.",
+      intro: isEs
+        ? 'Tu lugar quedó confirmado en el VIP Drop Club de CHAVA HATS × AFE HATS. Recibirás acceso anticipado a nuevas colecciones, restocks limitados y lanzamientos exclusivos directamente en tu correo.'
+        : "Your spot in the CHAVA HATS × AFE HATS VIP Drop Club is locked in. You'll be first in line for limited releases, capsule restocks, and private member alerts.",
+      bodyHtml: `${passHtml}${benefitsHtml}${showcaseHtml}${ctaHtml}`,
+      showBanner: true,
+    }),
+  };
+}
+
+export function buildDropBroadcastEmail(params: {
+  storeName: string;
+  storeEmail: string;
+  appUrl: string;
+  subject: string;
+  headline: string;
+  message: string;
+  ctaLabel?: string;
+  ctaUrl?: string;
+  promoCode?: { code: string; description?: string | null } | null;
+  featuredProducts?: FeaturedEmailProduct[];
+}): { subject: string; html: string } {
+  const baseUrl = params.appUrl.replace(/\/+$/, '');
+  const ctaHref = sanitizeSafeUrl(params.ctaUrl, `${baseUrl}/#catalog`);
+  const ctaText = (params.ctaLabel || 'SHOP THE DROP').trim() || 'SHOP THE DROP';
+  const formattedMessage = escapeHtml(params.message).replace(/\r?\n/g, '<br/>');
+
+  const messageBlock = `
+    <div style="margin-bottom:24px;padding:20px;background-color:#101010;border:1px solid #292929;border-radius:2px;font-size:14px;line-height:1.7;color:#F1EEE8;">
+      ${formattedMessage}
+    </div>
+  `;
+
+  const promoBlock = params.promoCode?.code
+    ? `<div style="margin-bottom:24px;padding:18px;background-color:#101010;border:1px dashed #1E5EFF;border-radius:2px;text-align:center;">
+        <div style="font-size:10px;letter-spacing:2px;text-transform:uppercase;color:#1E5EFF;font-weight:700;">
+          VIP PROMO CODE / CÓDIGO EXCLUSIVO
+        </div>
+        <div style="font-size:24px;font-weight:700;letter-spacing:3px;color:#F1EEE8;margin-top:6px;">
+          ${escapeHtml(params.promoCode.code)}
+        </div>
+        ${
+          params.promoCode.description
+            ? `<div style="font-size:12px;color:#C0C0C0;margin-top:4px;">${escapeHtml(params.promoCode.description)}</div>`
+            : ''
+        }
+      </div>`
+    : '';
+
+  const productsBlock = renderFeaturedProductsBlock(
+    params.featuredProducts,
+    baseUrl,
+    'DROP LINEUP / GORRAS DESTACADAS'
+  );
+
+  const ctaHtml = `
+    <a href="${escapeHtml(ctaHref)}" style="display:inline-block;padding:14px 26px;background-color:#1E5EFF;color:#F1EEE8;text-decoration:none;font-size:12px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;border-radius:2px;">
+      ${escapeHtml(ctaText)} →
+    </a>
+  `;
+
+  return {
+    subject: params.subject,
+    html: renderLayout({
+      storeName: params.storeName,
+      storeEmail: params.storeEmail,
+      appUrl: baseUrl,
+      bannerPath: '/images/banners/email-vip-drop-banner.jpg',
+      eyebrow: 'OFFICIAL DROP ALERT',
+      heading: params.headline,
+      intro: 'CHAVA HATS × AFE HATS — VIP Drop Club Exclusive Release.',
+      bodyHtml: `${messageBlock}${promoBlock}${productsBlock}${ctaHtml}`,
+      showBanner: true,
     }),
   };
 }
