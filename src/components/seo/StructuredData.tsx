@@ -13,6 +13,7 @@ export function StructuredData({ products = [] }: { products?: Product[] }) {
       url: origin,
       logo: `${origin}/images/logos/logo-chava-premium.png`,
       slogan: SITE_CONFIG.slogan,
+      sameAs: SITE_CONFIG.socialLinks.map((s) => s.href),
     };
 
     const productSchemas = products

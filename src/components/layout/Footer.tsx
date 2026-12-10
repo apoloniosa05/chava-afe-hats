@@ -1,9 +1,10 @@
-import { ArrowUp } from 'lucide-react';
+import { ArrowUp, ArrowUpRight } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { SITE_CONFIG, type NavItem } from '@/config/site';
 import { useLanguage } from '@/context/LanguageContext';
 import { Container } from '@/components/ui/Container';
 import { LogoLockup } from '@/components/ui/Logo';
+import { SocialIcon } from '@/components/ui/SocialIcons';
 
 interface FooterProps {
   onSelectNav?: (item: NavItem) => void;
@@ -61,6 +62,24 @@ export function Footer({ onSelectNav }: FooterProps) {
             <p className="mt-3 max-w-sm font-body text-xs leading-relaxed text-[var(--color-text-secondary)] sm:text-sm">
               {t.footer.description}
             </p>
+
+            {activeSocials.length > 0 && (
+              <div className="mt-6 flex items-center gap-2.5">
+                {activeSocials.map((social) => (
+                  <a
+                    key={social.platform}
+                    href={social.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={t.hero.socialAria(social.label)}
+                    title={`${social.label} · ${social.handle}`}
+                    className="group inline-flex h-10 w-10 items-center justify-center rounded-[2px] border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-primary)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--color-primary)] hover:bg-[var(--color-primary)] hover:text-white"
+                  >
+                    <SocialIcon platform={social.platform} className="h-[18px] w-[18px]" />
+                  </a>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Navigation Column */}
@@ -125,14 +144,22 @@ export function Footer({ onSelectNav }: FooterProps) {
                 </h3>
                 <ul className="mt-4 space-y-2.5">
                   {activeSocials.map((item) => (
-                    <li key={item.label}>
+                    <li key={item.platform}>
                       <a
-                        href={item.href ?? '#'}
+                        href={item.href}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="font-body text-sm text-[var(--color-text-secondary)] transition-colors hover:text-[var(--color-text-primary)]"
+                        className="group inline-flex items-center gap-2 font-body text-sm text-[var(--color-text-secondary)] transition-colors hover:text-[var(--color-text-primary)] md:flex-row-reverse"
                       >
-                        {item.label}
+                        <SocialIcon
+                          platform={item.platform}
+                          className="h-4 w-4 text-[var(--color-metallic)] transition-colors group-hover:text-[var(--color-primary)]"
+                        />
+                        <span>{item.label}</span>
+                        <span className="text-xs text-[var(--color-metallic)]/70">
+                          {item.handle}
+                        </span>
+                        <ArrowUpRight className="h-3.5 w-3.5 opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--color-primary)] group-hover:opacity-100" />
                       </a>
                     </li>
                   ))}

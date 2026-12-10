@@ -4,6 +4,7 @@ import { SITE_CONFIG } from '@/config/site';
 import { useLanguage } from '@/context/LanguageContext';
 import { Container } from '@/components/ui/Container';
 import { LogoLockup } from '@/components/ui/Logo';
+import { SocialIcon } from '@/components/ui/SocialIcons';
 
 export function Community() {
   const { t } = useLanguage();
@@ -54,17 +55,36 @@ export function Community() {
 
           {/* Configurable Social Channels — Hidden until official URLs exist */}
           {activeSocials.length > 0 ? (
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+            <div className="mt-10 grid w-full max-w-2xl grid-cols-1 gap-3.5 sm:grid-cols-3">
               {activeSocials.map((social) => (
                 <a
-                  key={social.label}
-                  href={social.href ?? '#'}
+                  key={social.platform}
+                  href={social.href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-2.5 font-heading text-xs font-medium tracking-[0.16em] text-[var(--color-text-primary)] transition-colors hover:border-[var(--color-primary)] hover:text-[var(--color-primary)]"
+                  aria-label={t.hero.socialAria(social.label)}
+                  className="group flex flex-col justify-between rounded-[2px] border border-[var(--color-border)] bg-[var(--color-surface)] p-5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--color-primary)] hover:bg-[var(--color-surface-elevated)]"
                 >
-                  <span>{social.label}</span>
-                  <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  <div className="flex items-center justify-between">
+                    <span className="inline-flex h-10 w-10 items-center justify-center rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] text-[var(--color-text-primary)] transition-colors duration-200 group-hover:border-[var(--color-primary)] group-hover:bg-[var(--color-primary)] group-hover:text-white">
+                      <SocialIcon platform={social.platform} className="h-5 w-5" />
+                    </span>
+                    <ArrowUpRight
+                      className="h-4 w-4 text-[var(--color-metallic)] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--color-primary)]"
+                      strokeWidth={1.75}
+                    />
+                  </div>
+                  <div className="mt-5">
+                    <p className="font-display text-2xl tracking-tight text-[var(--color-text-primary)]">
+                      {social.label.toUpperCase()}
+                    </p>
+                    <p className="mt-0.5 font-heading text-[11px] font-medium tracking-[0.14em] text-[var(--color-primary-hover)]">
+                      {social.handle}
+                    </p>
+                    <p className="mt-1 font-body text-xs text-[var(--color-text-secondary)]">
+                      {t.community.socialCtas[social.platform]}
+                    </p>
+                  </div>
                 </a>
               ))}
             </div>

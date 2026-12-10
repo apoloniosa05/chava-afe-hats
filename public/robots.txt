@@ -1,4 +1,3 @@
-# Update Allow: / once live inventory, Stripe, shipping, tax, and policies are verified
 User-agent: *
 Disallow: /admin
 Disallow: /api/
@@ -6,3 +5,5 @@ Disallow: /checkout
 Disallow: /order-confirmation
 Disallow: /payment-failed
 Allow: /
+
+Sitemap: https://www.afehats.com/sitemap.xml

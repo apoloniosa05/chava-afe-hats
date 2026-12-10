@@ -1,3 +1,5 @@
+import type { SocialPlatform } from '@/components/ui/SocialIcons';
+
 export interface NavItem {
   labelKey: 'home' | 'collections' | 'chava' | 'afe' | 'about' | 'products' | 'account' | 'admin';
   href: string;
@@ -8,6 +10,13 @@ export interface ConfigurableLink {
   labelKey?: 'faq' | 'contact' | 'shippingPolicy' | 'returnsPolicy' | 'privacyPolicy' | 'termsPolicy';
   label?: string;
   href: string | null;
+}
+
+export interface SocialLink {
+  platform: SocialPlatform;
+  label: string;
+  handle: string;
+  href: string;
 }
 
 const isLiveMode = import.meta.env.VITE_COMMERCE_MODE?.trim().toLowerCase() === 'live';
@@ -51,11 +60,25 @@ export const SITE_CONFIG = {
     { labelKey: 'returnsPolicy', href: '/policies/returns' },
   ] satisfies ConfigurableLink[],
   socialLinks: [
-    { label: 'Instagram', href: null },
-    { label: 'Facebook', href: null },
-    { label: 'TikTok', href: null },
-    { label: 'WhatsApp', href: null },
-  ] satisfies ConfigurableLink[],
+    {
+      platform: 'instagram',
+      label: 'Instagram',
+      handle: '@afe.hats',
+      href: 'https://www.instagram.com/afe.hats?dmpr=NXE4bWQ0bWFjOXh5&utm_source=qr',
+    },
+    {
+      platform: 'facebook',
+      label: 'Facebook',
+      handle: 'AFE HATS',
+      href: 'https://www.facebook.com/share/1A88T3nR6t/?mibextid=wwXIfr',
+    },
+    {
+      platform: 'tiktok',
+      label: 'TikTok',
+      handle: '@afe.hats',
+      href: 'https://www.tiktok.com/@afe.hats?_r=1&_t=ZP-9C6OR2QRkTP',
+    },
+  ] satisfies SocialLink[],
   legalLinks: [
     { labelKey: 'privacyPolicy', href: '/policies/privacy' },
     { labelKey: 'termsPolicy', href: '/policies/terms' },

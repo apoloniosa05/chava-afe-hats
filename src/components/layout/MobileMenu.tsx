@@ -5,6 +5,7 @@ import { X, ArrowUpRight } from 'lucide-react';
 import { SITE_CONFIG, type NavItem } from '@/config/site';
 import { useLanguage } from '@/context/LanguageContext';
 import { LogoLockup } from '@/components/ui/Logo';
+import { SocialIcon } from '@/components/ui/SocialIcons';
 
 interface MobileMenuProps {
   isOpen: boolean;
@@ -194,6 +195,26 @@ export function MobileMenu({ isOpen, onClose, onSelectNav, returnFocusRef }: Mob
                     >
                       {lang.toUpperCase()}
                     </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <span className="font-heading text-xs tracking-[0.16em] text-[var(--color-metallic)]">
+                  {t.footer.socialHeading}
+                </span>
+                <div className="flex items-center gap-2">
+                  {SITE_CONFIG.socialLinks.map((social) => (
+                    <a
+                      key={social.platform}
+                      href={social.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={t.hero.socialAria(social.label)}
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)] text-[var(--color-text-primary)] transition-colors hover:border-[var(--color-primary)] hover:bg-[var(--color-primary)] hover:text-white"
+                    >
+                      <SocialIcon platform={social.platform} className="h-4 w-4" />
+                    </a>
                   ))}
                 </div>
               </div>

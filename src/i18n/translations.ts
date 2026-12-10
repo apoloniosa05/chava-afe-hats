@@ -49,6 +49,8 @@ export const TRANSLATIONS = {
       ctaExplore: 'EXPLORE COLLECTION',
       ctaStory: 'OUR STORY',
       scrollAria: 'Scroll down',
+      followLabel: 'FOLLOW US',
+      socialAria: (label: string) => `Follow us on ${label}`,
     },
     featured: {
       sectionAria: 'Featured pieces',
@@ -151,6 +153,11 @@ export const TRANSLATIONS = {
       titleAccent: 'THE FAMILY.',
       quote: '“More than sharing a style, we share an identity.”',
       pill: 'CHAVA HATS × AFE HATS · SHARED IDENTITY',
+      socialCtas: {
+        instagram: 'Drops & lookbook',
+        facebook: 'Official community',
+        tiktok: 'Behind the caps',
+      },
     },
     newsletter: {
       sectionAria: 'Sign up for upcoming drops',
@@ -477,6 +484,8 @@ export const TRANSLATIONS = {
       ctaExplore: 'EXPLORAR COLECCIÓN',
       ctaStory: 'NUESTRA HISTORIA',
       scrollAria: 'Desplazar hacia abajo',
+      followLabel: 'SÍGUENOS',
+      socialAria: (label: string) => `Síguenos en ${label}`,
     },
     featured: {
       sectionAria: 'Piezas destacadas',
@@ -579,6 +588,11 @@ export const TRANSLATIONS = {
       titleAccent: 'LA FAMILIA.',
       quote: '“Más que compartir un estilo, compartimos una identidad”.',
       pill: 'CHAVA HATS × AFE HATS · IDENTIDAD COMPARTIDA',
+      socialCtas: {
+        instagram: 'Drops y catálogo',
+        facebook: 'Comunidad oficial',
+        tiktok: 'Videos y lanzamientos',
+      },
     },
     newsletter: {
       sectionAria: 'Registro para futuros lanzamientos',

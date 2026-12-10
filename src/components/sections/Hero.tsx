@@ -1,9 +1,11 @@
 import { motion } from 'motion/react';
 import { ArrowRight, ChevronDown } from 'lucide-react';
 import { ASSETS } from '@/config/assets';
+import { SITE_CONFIG } from '@/config/site';
 import { useLanguage } from '@/context/LanguageContext';
 import { Container } from '@/components/ui/Container';
 import { Button } from '@/components/ui/Button';
+import { SocialIcon } from '@/components/ui/SocialIcons';
 
 export function Hero() {
   const { t } = useLanguage();
@@ -115,6 +117,39 @@ export function Hero() {
             >
               <span>{t.hero.ctaStory}</span>
             </Button>
+          </motion.div>
+
+          {/* Editorial Social Strip */}
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.32, ease: [0.22, 1, 0.36, 1] }}
+            className="mt-5 flex flex-wrap items-center gap-2 sm:mt-7 sm:gap-2.5"
+          >
+            <span className="font-heading text-[10px] font-semibold tracking-[0.2em] text-[var(--color-metallic)] sm:text-[11px]">
+              {t.hero.followLabel}
+            </span>
+            <span aria-hidden="true" className="hidden h-3.5 w-px bg-[var(--color-border)] sm:block" />
+            <div className="flex flex-wrap items-center gap-2">
+              {SITE_CONFIG.socialLinks.map((social) => (
+                <a
+                  key={social.platform}
+                  href={social.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={t.hero.socialAria(social.label)}
+                  className="group inline-flex items-center gap-2 rounded-[2px] border border-[var(--color-border)] bg-[var(--color-background)]/75 px-3 py-1.5 backdrop-blur-sm text-[var(--color-metallic)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--color-primary)] hover:bg-[var(--color-surface)] hover:text-[var(--color-text-primary)]"
+                >
+                  <SocialIcon
+                    platform={social.platform}
+                    className="h-3.5 w-3.5 text-[var(--color-text-primary)] transition-colors group-hover:text-[var(--color-primary)] sm:h-4 sm:w-4"
+                  />
+                  <span className="font-heading text-[10px] font-medium uppercase tracking-[0.15em] sm:text-[11px]">
+                    {social.label}
+                  </span>
+                </a>
+              ))}
+            </div>
           </motion.div>
         </div>
       </Container>
