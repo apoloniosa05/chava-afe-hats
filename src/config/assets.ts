@@ -25,5 +25,13 @@ export const ASSETS = {
       front: '/images/products/chava-001/front.webp',
       angle: '/images/products/chava-001/angle.webp',
     },
+    mexicoCap: {
+      greenRed: '/images/products/mexico-cap/green-red.webp',
+      tanRed: '/images/products/mexico-cap/tan-red.webp',
+      allBlack: '/images/products/mexico-cap/all-black.webp',
+      camoBlack: '/images/products/mexico-cap/camo-black.webp',
+      creamBrown: '/images/products/mexico-cap/cream-brown.webp',
+      bluePink: '/images/products/mexico-cap/blue-pink.webp',
+    },
   },
 } as const;

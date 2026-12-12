@@ -21,27 +21,49 @@ export function ProductCard({ product, index, onQuickView }: ProductCardProps) {
   const { showToast } = useToast();
   const { language, t } = useLanguage();
 
-  const frontImage = product.images.find((img) => img.view === 'front') ?? product.images[0];
-  const angleImage = product.images.find((img) => img.view === 'angle');
+  const defaultVariant =
+    product.variants.find((v) => v.isPrimary && (v.stock ?? 1) > 0) ??
+    product.variants.find((v) => (v.stock ?? 1) > 0) ??
+    product.variants.find((v) => v.isPrimary) ??
+    product.variants[0];
+
+  const [selectedVariantId, setSelectedVariantId] = useState<string | undefined>(defaultVariant?.id);
+
+  const selectedVariant =
+    product.variants.find((v) => v.id === selectedVariantId) ?? defaultVariant;
+
+  const frontImage =
+    (selectedVariant?.imageUrl
+      ? {
+          src: selectedVariant.imageUrl,
+          alt: `${product.name} — ${selectedVariant.colorName}`,
+          view: 'front' as const,
+        }
+      : undefined) ??
+    product.images.find((img) => img.view === 'front') ??
+    product.images[0];
+  const angleImage = product.variants.length > 1 ? undefined : product.images.find((img) => img.view === 'angle');
   const hasAngle = Boolean(angleImage);
 
+  const activeStock = selectedVariant?.stock ?? product.stock;
   const isOutOfStock =
     product.status === 'out_of_stock' ||
     product.available === false ||
-    (typeof product.stock === 'number' && product.stock <= 0);
+    (typeof activeStock === 'number' && activeStock <= 0);
 
   const threshold = product.lowStockThreshold ?? 3;
   const isLowStock =
-    !isOutOfStock && typeof product.stock === 'number' && product.stock > 0 && product.stock <= threshold;
+    !isOutOfStock && typeof activeStock === 'number' && activeStock > 0 && activeStock <= threshold;
 
+  const basePrice = selectedVariant?.priceOverride ?? product.price;
   const hasSale =
     typeof product.salePrice === 'number' &&
-    typeof product.price === 'number' &&
+    typeof basePrice === 'number' &&
     product.salePrice > 0 &&
-    product.salePrice < product.price;
+    product.salePrice < basePrice;
 
   const handleAddToBag = () => {
-    const result = addItem(product, 1);
+    const result = addItem(product, 1, selectedVariant?.id);
     if (!result.ok) {
       showToast({
         type: 'warning',
@@ -124,7 +146,7 @@ export function ProductCard({ product, index, onQuickView }: ProductCardProps) {
               </span>
             ) : isLowStock ? (
               <span className="rounded-[2px] border border-[var(--color-primary)] bg-[var(--color-background)]/90 px-2 py-0.5 font-heading text-[10px] font-semibold tracking-[0.16em] text-[var(--color-primary-hover)]">
-                {t.product.onlyLeft(product.stock ?? 0)}
+                {t.product.onlyLeft(activeStock ?? 0)}
               </span>
             ) : hasSale ? (
               <span className="rounded-[2px] border border-[var(--color-primary)] bg-[var(--color-primary)] px-2 py-0.5 font-heading text-[10px] font-semibold tracking-[0.16em] text-[var(--color-text-primary)]">
@@ -196,16 +218,64 @@ export function ProductCard({ product, index, onQuickView }: ProductCardProps) {
                     {formatPrice(product.salePrice ?? null, product.currency, language)}
                   </span>
                   <span className="font-body text-[11px] text-[var(--color-text-secondary)] line-through">
-                    {formatPrice(product.price, product.currency, language)}
+                    {formatPrice(basePrice, product.currency, language)}
                   </span>
                 </>
               ) : (
                 <span className="font-body text-xs font-medium text-[var(--color-metallic)] sm:text-sm">
-                  {formatPrice(product.price, product.currency, language)}
+                  {formatPrice(basePrice, product.currency, language)}
                 </span>
               )}
             </div>
           </div>
+
+          {product.variants.length > 1 && (
+            <div className="mt-3.5 space-y-2">
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="font-heading tracking-[0.14em] text-[var(--color-metallic)]">
+                  {t.product.colorLabel}:{' '}
+                  <strong className="font-semibold text-[var(--color-text-primary)]">
+                    {selectedVariant?.colorName}
+                  </strong>
+                </span>
+                <span className="font-body text-[10px] text-[var(--color-text-secondary)]">
+                  {product.variants.length} {language === 'es' ? 'colores' : 'colors'}
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {product.variants.map((variant) => {
+                  const active = variant.id === selectedVariant?.id;
+                  const out = typeof variant.stock === 'number' && variant.stock <= 0;
+                  return (
+                    <button
+                      key={variant.id}
+                      type="button"
+                      title={variant.colorName}
+                      aria-label={variant.colorName}
+                      aria-pressed={active}
+                      onClick={() => setSelectedVariantId(variant.id)}
+                      className={cn(
+                        'relative h-9 w-9 overflow-hidden rounded-[2px] border bg-black transition-all cursor-pointer',
+                        active
+                          ? 'border-[var(--color-primary)] ring-1 ring-[var(--color-primary)]'
+                          : 'border-[var(--color-border)] opacity-75 hover:border-[var(--color-metallic)] hover:opacity-100',
+                        out && 'opacity-40'
+                      )}
+                    >
+                      <img
+                        src={variant.imageUrl}
+                        alt={variant.colorName}
+                        width={72}
+                        height={90}
+                        loading="lazy"
+                        className="h-full w-full object-contain"
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="mt-5 border-t border-[var(--color-border)]/70 pt-4">
